@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+  <title>Margin</title>
+  <link rel="stylesheet" href="card.css">
+</head>
+<body>
+  <header>
+    <strong id="title">Margin</strong>
+    <span id="status" role="status"></span>
+    <nav>
+      <button id="copy" hidden>Copy notes</button>
+      <button id="tour">Project tour</button>
+      <button id="show-settings">Settings</button>
+      <button id="hide" aria-label="Hide">✕</button>
+    </nav>
+  </header>
+
+  <main id="home">
+    <h1>Understand any code<br>you are looking at.</h1>
+    <dl>
+      <dt><kbd id="explain-key"></kbd></dt><dd>Select code in any app, then press this. Every line gets a note.</dd>
+      <dt><kbd id="ask-key"></kbd></dt><dd>Press, then ask out loud. It stops by itself when you do.</dd>
+    </dl>
+    <p id="home-note"></p>
+    <button id="use-clipboard">Explain what I copied</button>
+  </main>
+
+  <main id="notes" hidden>
+    <p id="asked"></p>
+    <p id="summary"></p>
+    <div id="rows"></div>
+    <ol id="files"></ol>
+    <section id="flow-box" hidden><h2 id="flow-title"></h2><ol id="flow"></ol></section>
+    <section id="refs-box" hidden><h2>Linked code</h2><ul id="refs"></ul></section>
+    <div id="thread"></div>
+  </main>
+
+  <form id="settings" hidden>
+    <label>OpenRouter API key
+      <input name="key" type="password" autocomplete="off">
+      <small>Get one at openrouter.ai/settings/keys. It is stored encrypted on this computer.</small>
+    </label>
+    <label>Project folder
+      <span class="pair"><input name="project" readonly placeholder="No folder chosen"><button type="button" id="pick">Choose</button></span>
+      <small>Margin reads its code files to explain how things connect.</small>
+    </label>
+    <label>Model
+      <input name="model" required spellcheck="false">
+      <small>openrouter/free costs nothing and picks a different free model each time. For steadier answers, paste any OpenRouter model ID.</small>
+    </label>
+    <div class="pair even">
+      <label>Explain hotkey <input name="explainKey" required spellcheck="false"></label>
+      <label>Ask hotkey <input name="askKey" required spellcheck="false"></label>
+    </div>
+    <label class="check"><input name="speak" type="checkbox"> Read answers aloud</label>
+    <details>
+      <summary>Voice and local models</summary>
+      <label>API address
+        <input name="baseUrl" type="url" required spellcheck="false">
+        <small>For a model on your own computer with Ollama, use http://localhost:11434/v1</small>
+      </label>
+      <label>Speech model
+        <input name="voiceModel" required spellcheck="false">
+        <small>Turns your voice into text. On OpenRouter this is a paid model, charged by the second.</small>
+      </label>
+      <label>Speech address
+        <input name="voiceUrl" type="url" placeholder="Same as the API address" spellcheck="false">
+        <small>Needed for voice when the API address is Ollama, which has no speech model.</small>
+      </label>
+    </details>
+    <p id="settings-error" role="alert"></p>
+    <button class="primary">Save</button>
+  </form>
+
+  <form id="ask">
+    <input id="question" autocomplete="off" aria-label="Your question">
+    <button class="primary">Ask</button>
+  </form>
+  <script src="card.js"></script>
+</body>
+</html>

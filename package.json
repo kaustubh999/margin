@@ -1,0 +1,38 @@
+{
+  "name": "margin",
+  "productName": "Margin",
+  "version": "0.2.0",
+  "description": "Select code in any app, press a hotkey, and read what every line does in your project.",
+  "license": "MIT",
+  "author": "Kaustubh Sethi (https://github.com/kaustubh999)",
+  "homepage": "https://github.com/kaustubh999/margin",
+  "repository": { "type": "git", "url": "git+https://github.com/kaustubh999/margin.git" },
+  "main": "src/main.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit.test.js",
+    "test:app": "node test/app.js",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "io.github.kaustubh999.margin",
+    "files": ["src/**/*"],
+    "asarUnpack": ["src/capture.ps1"],
+    "electronLanguages": ["en-US"],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": { "target": "nsis", "artifactName": "Margin-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "linux": { "target": "AppImage", "category": "Development", "artifactName": "Margin-${version}.${ext}" }
+  }
+}
