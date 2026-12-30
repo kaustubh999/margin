@@ -135,6 +135,21 @@ async function main() {
   await shot('notes');
   step(`hotkey explains the selection${windows ? ' copied from Notepad' : ''}`);
 
+  // Settings and back must not lose the notes
+  await card.click('#show-settings');
+  await card.click('#show-settings');
+  assert.equal(await card.locator('.noted').count(), 4);
+  await finished();
+
+  // Again, held down like a real key: one more request, not many
+  const sent = calls.length;
+  await pause(1200);
+  for (let i = 0; i < 4; i++) { press('explain'); await pause(windows ? 0 : 60); }
+  await pause(1500);
+  await finished();
+  assert.equal(calls.length, sent + 1);
+  step('a second capture works, and a held hotkey asks only once');
+
   await card.fill('#question', 'Why start at 0?');
   await card.keyboard.press('Enter');
   await card.waitForFunction(() => document.querySelector('.answer pre'));
@@ -193,6 +208,7 @@ async function main() {
   await card.keyboard.press('Enter');
   await status('Too many requests');
   failWith = 0;
+  await card.waitForFunction(() => !document.getElementById('ask').inert);
   await card.fill('#question', 'and now?');
   await card.keyboard.press('Enter');
   await finished();

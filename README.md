@@ -49,7 +49,7 @@ There is no Margin server. Your computer talks directly to the AI service you ch
 
 **Sent when you ask something:** the code you selected, code around it and linked to it, your list of code file names, and the start of your README and package file. A project question also sends the parts of files that match it, and a tour sends the start of up to 40 files. A spoken question sends that recording.
 
-**Never read:** `.env` files, config files, hidden folders and installed packages. But if a password is written inside a code file, it can be sent like any other line.
+**Not read from your project:** hidden files and folders such as `.env`, installed packages, data and config formats like JSON and YAML (except the package file), and code files named config, settings, secrets or credentials. A password written inside any other code file can be sent like any other line, and so can anything you select yourself.
 
 Free models may keep or train on what they receive. Check [OpenRouter's privacy settings](https://openrouter.ai/settings/privacy) before using private code, or keep everything on your computer:
 

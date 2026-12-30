@@ -13,7 +13,7 @@ const { toCard, toPill } = windows;
 let tray;
 let project = null;
 let history = []; // the finished conversation on screen, empty while notes are being written
-let shownCode = ''; // the code on screen, to tell a follow-up from a new question
+let shown = { code: '', title: '' }; // the code on screen, to tell a follow-up from a new question
 let running = null;
 
 // ---------- asking the AI ----------
@@ -53,7 +53,7 @@ async function writeNotes(messages) {
   toCard('done');
 }
 
-const tidy = (text) => text.replace(/\r\n/g, '\n').replace(/^(\s*\n)+|\s+$/g, '');
+const tidy = (text) => text.replace(/\r\n/g, '\n').replace(/^\s*\n/, '').trimEnd();
 
 async function loadProject() {
   project = settings.get().project ? await scan(settings.get().project) : null; // read fresh, so edits are always seen
@@ -72,7 +72,7 @@ async function explain(code, title, question) {
   const here = where.pick;
   const refs = found ? references(found, code, here) : [];
   const first = here?.line ?? 1;
-  shownCode = code;
+  shown = { code, title };
   toCard('explain', {
     lines, first, here, question, count: where.count, project: found?.name,
     refs: refs.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
@@ -84,15 +84,15 @@ async function explain(code, title, question) {
   }));
 }
 
-async function aboutProject(question) {
+async function aboutProject(question, cursorLine = '') {
   running?.abort();
   toCard('reading');
   const found = await loadProject();
   if (!found) return toCard('error', { message: 'Select some code first, or choose a project folder in Settings.' });
   if (!found.files.size) return toCard('error', { message: `No code files found in ${settings.get().project}.` });
-  shownCode = '';
+  shown = { code: '', title: '' };
   toCard('project', { project: found.name, count: found.files.size, question });
-  await writeNotes(question ? projectMessages(question, brief(found), search(found, question)) : tourMessages(found, brief(found)));
+  await writeNotes(question ? projectMessages(question, brief(found), search(found, `${question} ${cursorLine}`), cursorLine) : tourMessages(found, brief(found)));
 }
 
 async function askMore(question) {
@@ -105,10 +105,18 @@ async function askMore(question) {
 }
 
 // One place decides what a question is about: the selected code, what is on screen, or the project.
-async function answer(question, code = '', title = '') {
-  const onScreen = windows.cardVisible() && history.length;
-  if (code && !(onScreen && code === shownCode)) return explain(code, title, question);
-  return onScreen ? askMore(question) : aboutProject(question);
+async function answer(question, { code = '', title = '', cursorLine = '' } = {}) {
+  const open = windows.cardVisible();
+  if (code && !(open && code === shown.code)) return explain(code, title, question);
+  if (open && history.length) return askMore(question);
+  if (open && shown.code) return explain(shown.code, shown.title, question); // its notes failed or are not finished
+  return aboutProject(question, cursorLine);
+}
+
+// With nothing selected, editors like VS Code copy the whole line the cursor is on.
+function selected({ text, title }) {
+  const line = /^[^\n]*\n$/.test(text);
+  return line ? { cursorLine: text.trim(), title } : { code: tidy(text), title };
 }
 
 // Settings open by themselves when there is nothing to ask with.
@@ -121,22 +129,30 @@ function missingSetup() {
 
 // ---------- hotkeys ----------
 
-let capturing = false;
+// A held key fires again after about half a second, then many times a second. Only the first press counts.
+function once(action) {
+  let first = 0;
+  let last = 0;
+  return () => {
+    const now = Date.now();
+    const held = now - last < 400 || now - first < 1100;
+    last = now;
+    if (held) return;
+    first = now;
+    action();
+  };
+}
+
 async function explainSelection() {
-  if (capturing || missingSetup()) return; // a held hotkey fires again and again
-  capturing = true;
-  const { text, title } = await capture.selection().finally(() => { capturing = false; });
+  if (missingSetup()) return;
+  const { text, title } = await capture.selection();
   windows.showCard();
   const code = tidy(text);
   if (code) await explain(code, title); else toCard('empty');
 }
 
 let voice = null; // { selection } from the hotkey press until the question is answered
-let lastPress = 0;
 function askByVoice() {
-  const held = Date.now() - lastPress < 400;
-  lastPress = Date.now();
-  if (held) return;
   if (voice) return toPill('finish');
   if (missingSetup()) return;
   voice = { selection: capture.selection() }; // taken now, before the cursor moves on
@@ -162,11 +178,11 @@ async function heard(wav) {
   globalShortcut.unregister('Escape');
   try {
     const question = await transcribe(service(), wav);
-    const { text, title } = await mine.selection;
+    const selection = selected(await mine.selection);
     if (!question) return endVoice('I did not catch that');
     endVoice();
     const place = !windows.cardVisible(); // leave an open card where the reader put it
-    const reply = answer(question, tidy(text), title);
+    const reply = answer(question, selection);
     if (place) windows.showCard();
     await reply;
   } catch (err) {
@@ -178,7 +194,7 @@ async function heard(wav) {
 
 function bindHotkeys({ explainKey, askKey }) {
   globalShortcut.unregisterAll();
-  return [[explainKey, explainSelection], [askKey, askByVoice]]
+  return [[explainKey, once(explainSelection)], [askKey, once(askByVoice)]]
     .filter(([keys, action]) => { try { return !globalShortcut.register(keys, action); } catch { return true; } })
     .map(([keys]) => keys);
 }
@@ -210,7 +226,7 @@ ipcMain.on('explain-clipboard', async () => {
 ipcMain.on('tour', () => { if (!missingSetup()) aboutProject(); });
 ipcMain.on('ask', (_e, { question, aboutProject: fresh }) => {
   if (missingSetup()) return;
-  if (fresh || !history.length) aboutProject(question); else askMore(question);
+  if (fresh) aboutProject(question); else answer(question);
 });
 ipcMain.on('heard', (_e, wav) => heard(wav));
 ipcMain.on('not-heard', (_e, reason) => { if (voice) endVoice(reason); });
@@ -225,15 +241,12 @@ ipcMain.on('open', (_e, { file, line }) => {
 
 // ---------- start ----------
 
-if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', windows.focusCard);
-app.on('window-all-closed', () => app.quit());
-app.on('will-quit', capture.stop);
-
-app.whenReady().then(async () => {
+async function start() {
+  await app.whenReady();
   settings.load();
   capture.start();
   await windows.create();
+  app.on('second-instance', windows.focusCard);
   let quitting = false;
   app.on('before-quit', () => { quitting = true; });
   windows.card().on('close', (e) => { if (!quitting) { e.preventDefault(); windows.hideCard(); } });
@@ -249,4 +262,8 @@ app.whenReady().then(async () => {
   const taken = bindHotkeys(settings.get());
   windows.focusCard();
   if (taken.length) toCard('error', { message: `${taken.join(' and ')} is used by another app. Choose a different hotkey in Settings.` });
-});
+}
+
+app.on('window-all-closed', () => app.quit());
+app.on('will-quit', capture.stop);
+if (app.requestSingleInstanceLock()) start(); else app.quit();

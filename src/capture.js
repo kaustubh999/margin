@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const NOTHING = { text: '', title: '' };
 let helper;
+let queue = Promise.resolve();
 
 function start() {
   if (process.platform !== 'win32') return;
@@ -14,15 +15,18 @@ function start() {
   helper = spawn(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { windowsHide: true });
   helper.lines = readline.createInterface({ input: helper.stdout });
   helper.stdin.on('error', () => {}); // it can exit between our check and our write
-  helper.on('error', () => { helper = null; });
-  helper.on('exit', () => { helper = null; });
+  const mine = helper;
+  const gone = () => { if (helper === mine) helper = null; };
+  helper.on('error', gone);
+  helper.on('exit', gone);
 }
 
-async function selection() {
+async function copySelection() {
   if (process.platform === 'linux') return { text: await clipboard.selection.readText(), title: '' };
   if (!helper) return NOTHING; // macOS needs an accessibility permission, so it uses the clipboard button
   const reply = await new Promise((resolve) => {
-    const timer = setTimeout(() => { helper?.lines.off('line', done); resolve(null); }, 4000);
+    // Start over after a timeout, or its late answer would be taken for the next one.
+    const timer = setTimeout(() => { stop(); start(); resolve(null); }, 4000);
     const done = (line) => { clearTimeout(timer); resolve(line); };
     helper.lines.once('line', done);
     helper.stdin.write('\n');
@@ -32,6 +36,12 @@ async function selection() {
   return { text: copied === '1' ? await clipboard.readText() : '', title };
 }
 
-const stop = () => helper?.kill();
+// One at a time: both hotkeys share the helper.
+const selection = () => (queue = queue.then(copySelection, copySelection));
+
+function stop() {
+  helper?.kill();
+  helper = null;
+}
 
 module.exports = { start, stop, selection };

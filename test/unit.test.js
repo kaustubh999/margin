@@ -10,6 +10,9 @@ const { chat, transcribe, objects } = require('../src/ai');
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'margin-'));
 fs.cpSync(path.join(__dirname, 'sample'), folder, { recursive: true });
 fs.writeFileSync(path.join(folder, '.env'), 'API_KEY=do-not-read');
+for (const name of ['config.py', 'wp-config.php', '.env.js', 'secrets.py']) fs.writeFileSync(path.join(folder, name), 'API_KEY="do-not-read"');
+fs.mkdirSync(path.join(folder, 'env/Lib/site-packages'), { recursive: true });
+fs.writeFileSync(path.join(folder, 'env/Lib/site-packages/lib.py'), 'def add_tax(): pass');
 fs.mkdirSync(path.join(folder, 'node_modules'));
 fs.writeFileSync(path.join(folder, 'node_modules/lib.js'), 'function add_tax() {}');
 test.after(() => fs.rmSync(folder, { recursive: true }));
@@ -22,7 +25,7 @@ function serve(handler) {
   return { url: `http://localhost:${server.address().port}`, close: () => server.close() };
 }
 
-test('scan reads code and readme, never .env or installed packages', async () => {
+test('scan reads code and readme, never secrets or installed packages', async () => {
   const p = await sample;
   assert.deepEqual([...p.files.keys()], ['main.py', 'shop/cart.py', 'shop/tax.py']);
   assert.match(brief(p), /Tiny shop/);
@@ -32,8 +35,10 @@ test('scan reads code and readme, never .env or installed packages', async () =>
 test('locate finds file and line, and uses the window title to settle ties', async () => {
   const p = await sample;
   assert.deepEqual(locate(p, LOOP).pick, { file: 'shop/cart.py', line: 4 });
-  assert.equal(locate(p, 'items').pick, null);
-  assert.equal(locate(p, 'items', 'cart.py - sample - Visual Studio Code').pick.file, 'shop/cart.py');
+  assert.equal(locate(p, 'cart_total(').pick, null);
+  assert.equal(locate(p, 'cart_total(', 'cart.py - sample - Visual Studio Code').pick.file, 'shop/cart.py');
+  const twice = { files: new Map([['a.py', 'try:\n  x()\nexcept:\n  pass\ntry:\n  y()\nexcept:\n  pass\n']]) };
+  assert.deepEqual(locate(twice, 'except:\n  pass'), { pick: null, count: 2 }, 'repeated code is not guessed at');
   assert.deepEqual(locate(p, 'not in here'), { pick: null, count: 0 });
 });
 
@@ -53,6 +58,13 @@ test('objects survives fences, prose, split chunks, pretty printing and bad JSON
   const text = 'Sure {ok}!\n```json\n{"t":"summary","text":"a } \\" b"}\n{"t": bad}\n{\n "t":"flow",\n "steps":[{"name":"x"}]\n}\n```';
   for (const ch of text) push(ch);
   assert.deepEqual(got, [{ t: 'summary', text: 'a } " b' }, { t: 'flow', steps: [{ name: 'x' }] }]);
+});
+
+test('objects gets past a stray quote and keeps regex backslashes', () => {
+  const got = [];
+  const push = objects((o) => got.push(o.what));
+  for (const ch of '{"t":"note","what":"one"}\n{"t":"note","what":"a 5" bar"}\n{"t":"note","what":"\\d+ is digits, \\\\n a break"}\n{"t":"note","what":"four"}') push(ch);
+  assert.deepEqual(got, ['one', '\\d+ is digits, \\n a break', 'four']);
 });
 
 test('search brings back the part of the project a question is about', async () => {

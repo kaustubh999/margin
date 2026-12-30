@@ -2,9 +2,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'vendor', 'venv', '__pycache__', 'coverage']);
-// Code only. Config and .env files stay out so secrets are never picked up as context.
+const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'vendor', 'env', 'venv', 'site-packages', '__pycache__', 'coverage']);
+// Code only, and none of the places where passwords usually live.
 const CODE = /\.(js|jsx|ts|tsx|mjs|cjs|py|java|kt|c|h|cc|cpp|hpp|cs|go|rs|rb|php|swift|dart|lua|luau|gd|sql|sh|ps1|html|css|scss|vue|svelte)$/i;
+const PRIVATE = /^\.|(^|[-_.])(config|settings|secrets?|credentials?)\.\w+$/i;
 const ABOUT = /^(readme(\.\w+)?|package\.json|requirements\.txt|pyproject\.toml|cargo\.toml|go\.mod|pom\.xml)$/i;
 const MAX_FILES = 5000;
 const MAX_BYTES = 300_000;
@@ -30,7 +31,7 @@ async function scan(root) {
         return;
       }
       const isAbout = !dir && ABOUT.test(e.name);
-      if (!e.isFile() || !(isAbout || CODE.test(e.name))) return;
+      if (!e.isFile() || !(isAbout || (CODE.test(e.name) && !PRIVATE.test(e.name)))) return;
       const full = path.join(root, rel);
       const stat = await fs.stat(full).catch(() => null);
       if (!stat || stat.size > MAX_BYTES) return;
@@ -47,13 +48,14 @@ async function scan(root) {
 
 const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 
-// Where the snippet lives. The editor's window title settles ties between files.
+// Where the snippet lives, if there is only one such place. The editor's window title settles ties between files.
 function locate(project, snippet, title = '') {
   const needle = snippet.trim();
   const hits = [];
   for (const [file, text] of project.files) {
-    const at = text.indexOf(needle);
-    if (at >= 0) hits.push({ file, line: lineAt(text, at) });
+    for (let at = text.indexOf(needle); at >= 0 && hits.length < 1000; at = text.indexOf(needle, at + needle.length)) {
+      hits.push({ file, line: lineAt(text, at) });
+    }
   }
   const open = hits.filter((h) => title.includes(path.posix.basename(h.file)));
   const pick = open.length === 1 ? open[0] : hits.length === 1 ? hits[0] : null;

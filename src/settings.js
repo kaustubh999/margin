@@ -47,6 +47,8 @@ function check({ key: newKey, ...changes }) {
   for (const url of [next.baseUrl, next.voiceUrl]) {
     if (url && !/^https?:$/.test(URL.canParse(url) ? new URL(url).protocol : '')) throw new Error(`${url} is not a web address. It should start with https:// or http://.`);
   }
+  const [chat, voice] = [next.baseUrl, next.voiceUrl].map((url) => url.startsWith('https:') && new URL(url).host);
+  if (chat && voice && chat !== voice) throw new Error('The speech address must be the same service as the API address, because they share your key. A local http:// address also works.');
   if (!HOTKEY.test(next.explainKey) || !HOTKEY.test(next.askKey)) throw new Error('Write hotkeys like Control+Shift+Q.');
   if (next.explainKey.toLowerCase() === next.askKey.toLowerCase()) throw new Error('The two hotkeys must be different.');
   if (newKey?.trim()) {

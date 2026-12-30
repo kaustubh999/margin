@@ -52,9 +52,9 @@ const tourMessages = (project, brief) => {
   return [{ role: 'system', content: TOUR }, { role: 'user', content: `${brief}\n\nSTART OF EACH FILE\n${heads.join('\n')}` }];
 };
 
-const projectMessages = (question, brief, found) => [
+const projectMessages = (question, brief, found, cursorLine) => [
   { role: 'system', content: PROJECT },
-  { role: 'user', content: `${brief}\n\nLIKELY PLACES\n${found.map((f) => `--- ${f.file}\n${f.text}`).join('\n')}\n\nQUESTION: ${question}` },
+  { role: 'user', content: `${brief}\n\nLIKELY PLACES\n${found.map((f) => `--- ${f.file}\n${f.text}`).join('\n')}${cursorLine && `\n\nThe reader's cursor is on this line: ${cursorLine}`}\n\nQUESTION: ${question}` },
 ];
 
 const followUp = (history, question) => [...history, { role: 'user', content: `${ANSWER}\n\nQUESTION: ${question}` }];
@@ -123,12 +123,19 @@ function objects(onObject) {
       const start = buffer.search(/\{\s*"t"\s*:/);
       if (start < 0) return;
       const end = closing(buffer, start);
+      const next = buffer.slice(start + 1).search(/\n\s*\{\s*"t"\s*:/) + start + 1;
+      // A stray quote hides where an object ends. Give up on that one and go on with the next.
+      if (next > start && (end < 0 || end > next)) { buffer = buffer.slice(next); continue; }
       if (end < 0) return;
-      try { onObject(JSON.parse(buffer.slice(start, end).replace(/[\n\r\t]/g, ' '))); } catch { /* malformed: skip it */ }
+      try { onObject(JSON.parse(repaired(buffer.slice(start, end)))); } catch { /* malformed: skip it */ }
       buffer = buffer.slice(end);
     }
   };
 }
+
+// Models write real line breaks and things like \d inside strings, which JSON does not allow.
+const repaired = (json) => json.replace(/[\n\r\t]/g, ' ')
+  .replace(/\\(["\\/bfnrt]|u[\da-fA-F]{4})?/g, (escape, valid) => (valid ? escape : '\\\\'));
 
 function closing(s, i) {
   let depth = 0;

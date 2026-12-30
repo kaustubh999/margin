@@ -40,7 +40,6 @@ async function listen() {
   const recorder = new MediaRecorder(stream);
   const chunks = [];
   recorder.ondataavailable = (e) => chunks.push(e.data);
-  recorder.start();
 
   const began = performance.now();
   let lastLoud = 0;
@@ -54,25 +53,30 @@ async function listen() {
     if (now - began > LONGEST) finish(true);
   }, 50);
 
+  let wanted = true;
   finish = (keep) => {
     finish = () => {};
+    wanted = keep;
     recording = null;
     clearInterval(timer);
-    recorder.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      try {
-        if (!keep) return;
-        if (!lastLoud) return margin.notHeard('I did not hear anything');
-        show('working', 'Thinking…');
-        margin.heard(await toWav(audio, new Blob(chunks)));
-      } catch {
-        margin.notHeard('That recording did not work');
-      } finally {
-        audio.close();
-      }
-    };
-    recorder.stop();
+    if (recorder.state !== 'inactive') recorder.stop();
   };
+  // Also runs by itself when the microphone is unplugged.
+  recorder.onstop = async () => {
+    finish(true);
+    stream.getTracks().forEach((t) => t.stop());
+    try {
+      if (!wanted) return;
+      if (!lastLoud) return margin.notHeard('I did not hear anything');
+      show('working', 'Thinking…');
+      margin.heard(await toWav(audio, new Blob(chunks)));
+    } catch {
+      margin.notHeard('That recording did not work');
+    } finally {
+      audio.close();
+    }
+  };
+  recorder.start();
 }
 
 // 16 kHz mono is what speech models use, and keeps the upload small.

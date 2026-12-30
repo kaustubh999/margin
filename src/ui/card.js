@@ -4,6 +4,9 @@ let page = null; // what is on screen: { lines, first, notes }
 let answer = null; // { el, text } while a reply streams
 let speaks = false;
 let hasProject = false;
+let hidden = false; // a hidden card stays quiet
+let before = null; // what Settings was opened over
+let finished = false; // the notes on screen are complete
 
 // Every string from the model goes in as text, never as HTML.
 function el(tag, props = {}, ...children) {
@@ -15,7 +18,7 @@ function el(tag, props = {}, ...children) {
 function show(view) {
   for (const id of ['home', 'notes', 'settings']) $(id).hidden = id !== view;
   $('ask').hidden = view === 'settings' || (view === 'home' && !hasProject);
-  $('copy').hidden = true;
+  $('copy').hidden = view !== 'notes' || !finished;
   if (view === 'home') waiting(false);
 }
 
@@ -34,6 +37,7 @@ function openPage(title, question = '') {
   $('title').textContent = title;
   for (const id of ['summary', 'rows', 'files', 'flow', 'refs', 'thread']) $(id).replaceChildren();
   $('asked').textContent = question;
+  finished = hidden = false;
   $('flow-box').hidden = $('refs-box').hidden = true;
   $('notes').scrollTop = 0;
   answer = null;
@@ -43,7 +47,7 @@ function openPage(title, question = '') {
 
 function say(text) {
   speechSynthesis.cancel();
-  if (speaks && text) speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```|`/g, '')));
+  if (speaks && text && !hidden) speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```|`/g, '')));
 }
 
 const fileLink = (file, line) => el('button', {
@@ -133,11 +137,19 @@ function fillSettings(s) {
 }
 
 function openSettings(s) {
+  if (form.hidden) before = $('notes').hidden ? null : { title: $('title').textContent, status: $('status').textContent };
   fillSettings(s);
   $('title').textContent = 'Settings';
   status(s.ready ? '' : 'Add your key to start');
   $('settings-error').textContent = '';
   show('settings');
+}
+
+function closeSettings() {
+  if (!before) return goHome();
+  $('title').textContent = before.title;
+  status(finished ? '' : before.status);
+  show('notes');
 }
 
 function goHome(message = '') {
@@ -149,9 +161,10 @@ function goHome(message = '') {
 function addQuestion({ question }) {
   answer = { el: el('div', { className: 'answer' }), text: '' };
   $('thread').append(el('p', { className: 'asked', textContent: question }), answer.el);
-  answer.el.scrollIntoView({ block: 'end' });
   status('Thinking…');
-  $('copy').hidden = true;
+  finished = hidden = false;
+  show('notes');
+  answer.el.scrollIntoView({ block: 'end' });
   waiting(true);
 }
 
@@ -166,7 +179,7 @@ const events = {
     $('refs-box').hidden = !refs.length;
     status(!project ? 'No project chosen, so this is general'
       : here ? 'Writing notes…'
-        : count ? `Found in ${count} files. Select more lines to pin it down`
+        : count ? `Found in ${count} places. Select more lines to pin it down`
           : `Not found in ${project}, so this is general`);
   },
   project({ project, count, question }) {
@@ -187,14 +200,17 @@ const events = {
   done() {
     if (answer) say(answer.text);
     answer = null;
+    finished = true;
     waiting(false);
-    $('copy').hidden = false;
+    if (!$('notes').hidden) show('notes');
     if ($('status').textContent.endsWith('…')) status('');
   },
   empty: () => goHome('Nothing was selected'),
   error({ message }) {
-    if (answer || hasProject) waiting(false);
+    if (answer) finished = true;
     answer = null;
+    waiting(false);
+    if (!$('notes').hidden) show('notes');
     status(message, true);
   },
   settings: ({ settings }) => openSettings(settings),
@@ -202,6 +218,7 @@ const events = {
 margin.onEvent((e) => events[e.type](e));
 
 function hide() {
+  hidden = true;
   speechSynthesis.cancel();
   margin.hide();
 }
@@ -214,7 +231,7 @@ $('copy').onclick = async () => {
   await margin.copy(asMarkdown());
   status('Copied');
 };
-$('show-settings').onclick = async () => (form.hidden ? openSettings(await margin.settings()) : goHome());
+$('show-settings').onclick = async () => (form.hidden ? openSettings(await margin.settings()) : closeSettings());
 $('pick').onclick = async () => {
   const folder = await margin.pickProject();
   if (folder) form.elements.project.value = folder;
@@ -226,7 +243,7 @@ form.onsubmit = async (e) => {
   $('settings-error').textContent = error ?? '';
   if (error) return;
   fillSettings(settings);
-  if (settings.ready) goHome(); else status('Add your key to start');
+  if (settings.ready) closeSettings(); else status('Add your key to start');
 };
 $('ask').onsubmit = (e) => {
   e.preventDefault();
