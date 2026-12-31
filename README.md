@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.png" alt="Margin. Select code in any app. Read what it means, right beside it.">
+<img src="docs/banner.png" alt="The line i = 0x5f3759df - ( i &gt;&gt; 1 ), what the f***, pouring into the word Margin">
 
 [![Test and build](https://github.com/kaustubh999/margin/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kaustubh999/margin/actions/workflows/build.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-2a3fb0)](LICENSE)
@@ -11,26 +11,27 @@
 
 </div>
 
-You are reading code you did not write. Select it, press a hotkey, and a card of liquid glass opens beside your cursor: your code on the left, what each part means on the right. Or press another hotkey and ask out loud.
+You are reading code you did not write. Select it, press a hotkey, and a card of liquid glass opens beside your cursor. The code pours into its meaning, line by line. Or press another hotkey and ask out loud.
 
 Margin is made for people learning to read code. It knows your project folder, so it explains what a line does *in your project*, not just in general.
 
-![Demo: selecting a function in an editor, reading a note for every line, then asking how the bill is worked out](docs/demo.gif)
+![Demo: Quake's fast inverse square root is selected, and every group of lines flows into a note that explains it](docs/demo.gif)
 
-<div align="center"><sub>Recorded in the real app with sample answers. Real answers depend on the model you pick. <a href="docs/demo.mp4">Watch in full quality</a></sub></div>
+<div align="center"><sub>The answers are real, from <code>gemma3:12b</code>, a free model. The waiting is cut out. <a href="docs/demo.mp4">Watch in full quality</a></sub></div>
 
 ## What it does
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/explain.png" alt="Each line of a function joined by a bracket to its note"><br><b>A note for every line</b><br>What the line is, what it does with your real values, and why your project needs it.</td>
-<td width="50%" valign="top"><img src="docs/fits.png" alt="A flow from main.py through cart_total and add_tax to the printed bill"><br><b>Where it fits</b><br>What runs before and after, with links to the code it uses and the code that uses it.</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/listen.png" alt="A small pill saying Listening at the bottom of the screen"><br><b>Ask out loud</b><br>Press, speak, stop. The orb moves with your voice, hears the silence, and answers.</td>
-<td width="50%" valign="top"><img src="docs/ask.png" alt="An answer about the project that lists three files and lines to read"><br><b>Answers you can check</b><br>Project answers name the files and lines to open. Files the model made up are dropped.</td>
+<td width="50%" valign="top"><img src="docs/ask.png" alt="An answer about the project that lists the exact lines to read"><br><b>Answers you can check</b><br>Ask about the whole project and get the files and lines to open. Files the model made up are dropped.</td>
+<td width="50%" valign="top"><img src="docs/listen.png" alt="A small glass pill with a glowing orb, listening"><br><b>Ask out loud</b><br>Press, speak, stop. The orb moves with your voice, hears the silence, and answers.</td>
 </tr>
 </table>
+
+- **Follows the code.** Links to where things are defined and used, in Python, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Go, Rust and more.
+- **Takes its colour from your screen.** The glass bends what is behind it, and the notes pick up its strongest colour.
+- **Gives you a tour.** What a project does and which files to read first.
+- **Keeps your notes.** Copy a whole card as Markdown.
 
 ## Install
 
@@ -62,6 +63,19 @@ You can also click the orb on the card to ask. Listening stops by itself when yo
 Written answers are free with the default `openrouter/free` model, within OpenRouter's limits for free use. It picks a different free model each time, so quality varies. Any OpenRouter model ID works.
 
 Voice uses a paid speech model, charged by the second. You need some OpenRouter credit for it.
+
+## Which model?
+
+Better models write better notes. This is how small free models did in our own short tests, through Ollama:
+
+| Model | How it did |
+| --- | --- |
+| `gemma3:12b` | Clear notes on every line. Wrote everything in the demo |
+| `gemma3:4b` | Good notes on every line. The best small one we tried |
+| `qwen2.5-coder:3b` and `7b` | Mostly right but short, and they skip lines |
+| `llama3.2:3b` | Fluent, but made up a discount that was not in the code |
+
+You can run the same test on any model and your own code: `node test/models.js http://localhost:11434/v1 gemma3:4b`. Any model can be wrong, so the code is always there beside the note to check against.
 
 ## Privacy
 
