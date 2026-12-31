@@ -96,9 +96,9 @@ function addNote({ from, to, label, what, why }) {
   // Models often write 1 to 2, 2 to 3. Where a note starts is what they mean, so the one before gives way.
   for (const n of notes.values()) if (n.from < start && n.to > start) n.to = start;
   const next = Math.min(lines.length, ...[...notes.keys()].filter((s) => s > start));
-  const note = { from: start, to: Math.min(Math.max(Number(to) || 0, start + 1), next), label: words(label), what: words(what), why: words(why), born: performance.now() };
-  note.el = el('div', { className: 'note' }, el('b', { textContent: note.label }), el('p', { textContent: note.what }),
-    ...(note.why ? [el('p', { className: 'why', textContent: note.why })] : []));
+  const note = { from: start, to: Math.min(Math.max(Number(to) || 0, start + 1), next), label: words(label).replaceAll('`', ''), what: words(what), why: words(why), born: performance.now() };
+  note.el = el('div', { className: 'note' }, el('b', { textContent: note.label }), el('p', {}, ...formatted(note.what)),
+    ...(note.why ? [el('p', { className: 'why' }, ...formatted(note.why))] : []));
   note.shape = document.createElementNS(SVG, 'path');
   notes.set(start, note);
   page.pour.append(note.shape);
@@ -176,15 +176,15 @@ const words = (value) => (typeof value === 'string' ? value.replace(/\\([_*`#])/
 function addItem(item) {
   if (item.t === 'summary') {
     const first = !$('summary').textContent; // some models repeat it at the end
-    $('summary').textContent = words(item.text);
+    $('summary').replaceChildren(...formatted(words(item.text)));
     if (first) say(words(item.text));
   }
   if (item.t === 'note' && page) addNote(item);
-  if (item.t === 'file') $('files').append(el('li', {}, el('div', {}, fileLink(item.path, item.line), el('p', { textContent: words(item.note) }))));
+  if (item.t === 'file') $('files').append(el('li', {}, el('div', {}, fileLink(item.path, item.line), el('p', {}, ...formatted(words(item.note))))));
   if (item.t === 'flow' && Array.isArray(item.steps)) {
     const steps = item.steps.filter((s) => s?.name);
     const here = steps.filter((s) => s.here).length === 1; // some models mark every step
-    $('flow').replaceChildren(...steps.map((s) => el('li', {}, el('div', { className: here && s.here ? 'here' : '' }, el('b', { textContent: words(s.name) }), el('span', { textContent: words(s.note) })))));
+    $('flow').replaceChildren(...steps.map((s) => el('li', {}, el('div', { className: here && s.here ? 'here' : '' }, el('b', { textContent: words(s.name).replaceAll('`', '') }), el('span', { textContent: words(s.note).replaceAll('`', '') })))));
     $('flow-box').hidden = !steps.length;
   }
 }

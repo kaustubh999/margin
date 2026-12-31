@@ -30,7 +30,7 @@ kbd { display: inline-block; font: 600 14px var(--mono); color: var(--deep); bac
 #summary:empty { display: none; }
 
 /* Code pours into its meaning: whole on the left, notes on the right, and one body of liquid from each to the other. */
-#rows { display: grid; grid-template-columns: fit-content(56%) 58px minmax(0, 1fr); align-items: start; position: relative; padding-bottom: 8px; }
+#rows { display: grid; grid-template-columns: fit-content(62%) 58px minmax(0, 1fr); align-items: start; position: relative; padding-bottom: 8px; }
 #rows:empty { display: none; }
 #rows svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
@@ -75,7 +75,7 @@ ol, ul { list-style: none; padding: 0; }
 #thread { padding: 8px; max-width: 76ch; }
 .asked { font-weight: 650; margin-top: 14px; color: var(--accent); }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-bottom: 90px; }
-.answer code { font: 13px var(--mono); background: rgb(8 11 28 / .55); border-radius: 6px; padding: 1px 6px; }
+code { font: .9em var(--mono); background: rgb(8 11 28 / .42); border-radius: 5px; padding: 1px 5px; }
 .answer pre { padding: 11px 15px; margin: 7px 0; white-space: pre-wrap; }
 
 /* The ask bar floats over the page as its own drop of glass. */

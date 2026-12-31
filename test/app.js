@@ -20,7 +20,7 @@ const NOTES = [
   { t: 'note', from: 1, to: 1, label: 'Function definition', what: 'def creates a function: a named block of code you can run later. This one is called cart_total and it receives a list named items.', why: 'main.py calls it to get the final bill.' },
   { t: 'note', from: 2, to: 2, label: 'Variable', what: 'total is a name that holds a number. It starts at 0 because nothing has been added yet.' },
   { t: 'note', from: 3, to: 5, label: 'For loop', what: 'Goes through the cart one item at a time, multiplies price by qty, and adds the result to total.' },
-  { t: 'note', from: 5, to: 5, label: 'Return and function call', what: 'Sends total to add_tax, then gives back whatever add_tax answers.', why: 'add_tax lives in shop/tax.py and adds 18% tax.' },
+  { t: 'note', from: 5, to: 5, label: 'Return and function call', what: 'Sends `total` to add_tax, then gives back whatever add_tax answers.', why: 'add_tax lives in shop/tax.py and adds 18% tax.' },
   { t: 'flow', steps: [{ name: 'main.py', note: 'has the items' }, { name: 'cart_total', note: 'adds them up', here: true }, { name: 'add_tax', note: 'adds 18%' }, { name: 'Printed bill' }] },
 ];
 const PLACES = [
@@ -121,7 +121,7 @@ async function main() {
   step('first run asks for settings, rejects a bad hotkey, saves');
 
   // A selection in another app
-  const code = fs.readFileSync(path.join(__dirname, 'sample/shop/cart.py'), 'utf8').replace(/\r\n/g, '\n').split('\n').slice(3, 8).join('\n');
+  const code = fs.readFileSync(path.join(__dirname, 'sample/shop/cart.py'), 'utf8').replace(/\r\n/g, '\n').split('\n').slice(3, 8).join('\n').slice(1, -2); // a sloppy drag
   let editor;
   await card.click('#hide');
   if (windows) {
@@ -141,6 +141,7 @@ async function main() {
   assert.equal(await card.textContent('#title'), 'shop/cart.py');
   assert.equal(await card.locator('.note').count(), 4);
   assert.deepEqual(await card.locator('.code .noted i').allTextContents(), ['4', '5', '6', '7', '8'], 'the reader sees the real line numbers');
+  assert.match(calls.at(-1).messages[1].content, /1\| def cart_total[^]*return add_tax\(total\)/, 'cut-off lines are completed');
   assert.match(calls.at(-1).messages[1].content, /add_tax defined in shop\/tax\.py:4/);
   assert.equal(await visible(card), true);
   await pause(700);

@@ -65,7 +65,7 @@ async function loadProject() {
 }
 
 async function explain(code, title, question) {
-  const lines = code.split('\n');
+  let lines = code.split('\n');
   if (lines.length > MAX_LINES || code.length > MAX_CHARS) {
     return toCard('error', { message: `That is ${lines.length} lines. Select up to ${MAX_LINES} at a time, or ask about the whole project.` });
   }
@@ -76,6 +76,8 @@ async function explain(code, title, question) {
   const here = where.pick;
   const refs = found ? references(found, code, here) : [];
   const first = here?.line ?? 1;
+  // A quick drag often misses the first or last letters, so whole lines are shown.
+  if (here && lines.length > 1) lines = found.files.get(here.file).split('\n').slice(first - 1, first - 1 + lines.length);
   shown = { code, title, first };
   toCard('explain', {
     lines, first, here, question, count: where.count, project: found?.name,
