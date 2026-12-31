@@ -17,7 +17,7 @@ Margin is made for people learning to read code. It knows your project folder, s
 
 ![Demo: Quake's fast inverse square root is selected, and every group of lines flows into a note that explains it](docs/demo.gif)
 
-<div align="center"><sub>The answers are real, from <code>gemma3:12b</code>, a free model. The waiting is cut out. <a href="docs/demo.mp4">Watch in full quality</a></sub></div>
+<div align="center"><sub>The answers are real, from <code>gemma3:12b</code>, a free model. The waiting is cut out. <a href="docs/demo.mp4">Watch in full quality</a><br>The wallpaper is made of the four colours inside the magic number: <code>5f 37 59 df</code></sub></div>
 
 ## What it does
 
