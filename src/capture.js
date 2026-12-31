@@ -2,6 +2,7 @@
 const { clipboard } = require('electron');
 const { spawn } = require('node:child_process');
 const readline = require('node:readline');
+const { setTimeout: sleep } = require('node:timers/promises');
 const path = require('node:path');
 
 const NOTHING = { text: '', title: '' };
@@ -33,7 +34,13 @@ async function copySelection() {
   });
   if (!reply) return NOTHING;
   const [copied, title] = reply.split('\t');
-  return { text: copied === '1' ? await clipboard.readText() : '', title };
+  let text = '';
+  // Right after a copy, Windows or the other app can hold the clipboard for a moment, and it reads as empty.
+  for (let tries = 0; copied === '1' && !text && tries < 10; tries++) {
+    if (tries) await sleep(40);
+    text = await clipboard.readText().catch(() => '');
+  }
+  return { text, title };
 }
 
 // One at a time: both hotkeys share the helper.

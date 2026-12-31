@@ -205,7 +205,10 @@ const events = {
     if (!$('notes').hidden) show('notes');
     if ($('status').textContent.endsWith('…')) status('');
   },
-  empty: () => goHome('Nothing was selected'),
+  empty() {
+    if ($('notes').hidden) goHome('Nothing was selected');
+    else status('Nothing was selected'); // keep the notes that are open
+  },
   error({ message }) {
     if (answer) finished = true;
     answer = null;

@@ -73,6 +73,16 @@ const press = (name) => (windows
   ? sendKeys({ explain: '^+q', ask: '^+ ', escape: '{ESC}' }[name])
   : execFileSync('xdotool', ['key', { explain: 'ctrl+shift+q', ask: 'ctrl+shift+space', escape: 'Escape' }[name]]));
 
+// Key down for 0.9 seconds with the repeats a real keyboard sends, then up.
+const holdExplain = () => (windows
+  ? powershell(`Add-Type -Namespace T -Name K -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'
+      $up = [UIntPtr]::Zero
+      foreach ($k in 17, 16, 81) { [T.K]::keybd_event($k, 0, 0, $up) }
+      Start-Sleep -Milliseconds 500
+      1..10 | ForEach-Object { [T.K]::keybd_event(81, 0, 0, $up); Start-Sleep -Milliseconds 40 }
+      foreach ($k in 81, 16, 17) { [T.K]::keybd_event($k, 0, 2, $up) }`)
+  : execFileSync('xdotool', ['keydown', 'ctrl', 'keydown', 'shift', 'keydown', 'q', 'sleep', '0.9', 'keyup', 'q', 'keyup', 'shift', 'keyup', 'ctrl']));
+
 async function main() {
   const app = await _electron.launch({
     args: [...(windows ? [] : ['--no-sandbox']), `--user-data-dir=${path.join(temp, 'data')}`,
@@ -144,11 +154,20 @@ async function main() {
   // Again, held down like a real key: one more request, not many
   const sent = calls.length;
   await pause(1200);
-  for (let i = 0; i < 4; i++) { press('explain'); await pause(windows ? 0 : 60); }
+  holdExplain();
   await pause(1500);
   await finished();
   assert.equal(calls.length, sent + 1);
-  step('a second capture works, and a held hotkey asks only once');
+  step('a held hotkey asks only once');
+
+  for (let i = 1; i <= 8; i++) {
+    await pause(1200);
+    press('explain');
+    for (let t = 0; t < 100 && calls.length < sent + 1 + i; t++) await pause(50);
+    assert.equal(calls.length, sent + 1 + i, `capture ${i} of 8: ${await card.textContent('#status')}`);
+    await finished();
+  }
+  step('eight captures in a row all work');
 
   await card.fill('#question', 'Why start at 0?');
   await card.keyboard.press('Enter');
