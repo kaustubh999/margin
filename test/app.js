@@ -219,6 +219,6 @@ async function main() {
 }
 
 main().then(() => 0, (err) => { console.error(err); return 1; }).then((exit) => {
-  fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
+  try { fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows can hold on to files for a moment after an app closes */ }
   process.exit(exit);
 });
