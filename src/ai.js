@@ -12,6 +12,7 @@ Then notes in order, covering every non-blank line. Group 1 to 6 lines that belo
 Last: {"t":"flow","steps":[{"name":"...","note":"..."},{"name":"...","note":"...","here":true}]}
 
 - summary: what this code does, in one or two sentences.
+- Skip blank lines, and put a line that holds only a bracket with its neighbours.
 - from and to: the line numbers shown in CODE TO EXPLAIN. Write notes only for those lines, not for other code you are given.
 - label: what kind of code it is, in 1 to 4 plain words, such as for loop, variable or function call.
 - what: what happens there, with the real names and values. When a coding term first appears, say what it means.

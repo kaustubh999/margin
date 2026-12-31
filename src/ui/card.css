@@ -38,7 +38,7 @@ kbd { display: inline-block; font: 600 14px var(--mono); color: var(--deep); bac
 #rows path { fill: var(--tint); fill-opacity: .3; transition: fill-opacity .13s; }
 #rows path.lit { fill-opacity: .52; }
 .code, .answer pre { background: rgb(8 11 28 / .62); font: 13px/1.65 var(--mono); color: #e6ebfb; border-radius: 15px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1); }
-.code { position: sticky; padding: 10px 0; margin: 0; }
+.code { tab-size: 4; position: sticky; padding: 10px 0; margin: 0; }
 .code div { display: grid; grid-template-columns: calc(max(2, var(--digits)) * 1ch + 25px) 1fr; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1px 14px 1px 0; position: relative; }
 .code i { font-style: normal; color: #929dc0; text-align: right; padding-right: 13px; user-select: none; }
 .code .noted::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; background: var(--tint); opacity: .24; transition: opacity .13s; }
