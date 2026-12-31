@@ -18,6 +18,19 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run dist
+      - name: Install it and check that it starts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist/*.exe) -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Margin.exe | Select-Object -First 1
+          Start-Process $exe.FullName
+          Start-Sleep 15
+          if (-not (Get-Process Margin -ErrorAction SilentlyContinue)) { throw 'Margin is not running' }
+          $helper = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like '*app.asar.unpacked*capture.ps1*'
+          if (-not $helper) { throw 'The selection helper is not running' }
+          Write-Output "Running: $($exe.FullName)"
+          Stop-Process -Name Margin -Force
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
