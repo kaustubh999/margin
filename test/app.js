@@ -143,6 +143,7 @@ async function main() {
   assert.deepEqual(await card.locator('.code .noted i').allTextContents(), ['4', '5', '6', '7', '8'], 'the reader sees the real line numbers');
   assert.match(calls.at(-1).messages[1].content, /add_tax defined in shop\/tax\.py:4/);
   assert.equal(await visible(card), true);
+  await pause(700);
   await shot('notes');
   step(`hotkey explains the selection${windows ? ' copied from Notepad' : ''}`);
 

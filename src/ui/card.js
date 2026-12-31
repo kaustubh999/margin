@@ -77,6 +77,7 @@ function coloured(text) {
 function drawCode() {
   page.rows = page.lines.map((text, i) => el('div', {}, el('i', { textContent: page.first + i }), el('span', {}, ...coloured(text || ' '))));
   page.code = el('pre', { className: 'code' }, ...page.rows);
+  page.code.style.setProperty('--digits', String(page.first + page.lines.length).length);
   page.pour = document.createElementNS(SVG, 'svg');
   page.column = el('div', { className: 'column' });
   $('rows').replaceChildren(page.code, page.pour, page.column);
@@ -109,7 +110,13 @@ function addNote({ from, to, label, what, why }) {
     page.rows[i].onmouseenter = () => light(note, true);
     page.rows[i].onmouseleave = () => light(note, false);
   }
-  arrange();
+  note.el.style.opacity = 0;
+  arrangeSoon();
+}
+
+let arranging = 0;
+function arrangeSoon() {
+  arranging ||= requestAnimationFrame(() => { arranging = 0; arrange(); });
 }
 
 // Each note sits level with its code, or right under the note before it when there is no room.
