@@ -1,14 +1,36 @@
-<img src="docs/icon.png" width="72" alt="">
+<div align="center">
 
-# Margin
+<img src="docs/banner.png" alt="Margin. Select code in any app. Read what it means, right beside it.">
 
-Select code in any app, press a hotkey, and a card opens beside your cursor: your code on the left, what each part means on the right. Or press another hotkey and ask out loud.
+[![Test and build](https://github.com/kaustubh999/margin/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kaustubh999/margin/actions/workflows/build.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-2a3fb0)](LICENSE)
+![Windows and Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux-2a3fb0)
+![No Margin server](https://img.shields.io/badge/Margin%20server-none-2a3fb0)
 
-It is made for people learning to read code. Margin knows your project folder, so it explains what a line does *in your project*, not just in general.
+**[Install](#install) · [Use](#use) · [Cost](#cost) · [Privacy](#privacy) · [Run from source](#run-from-source) · [Contributing](CONTRIBUTING.md)**
 
-![Code on the left with a bracket joining each part to a plain-English note on the right](docs/notes.png)
+</div>
 
-*Screenshots use the sample project in this repo and sample answers. Real answers depend on the model you pick.*
+You are reading code you did not write. Select it, press a hotkey, and a card opens beside your cursor: your code on the left, what each part means on the right. Or press another hotkey and ask out loud.
+
+Margin is made for people learning to read code. It knows your project folder, so it explains what a line does *in your project*, not just in general.
+
+![Demo: selecting a function in an editor, reading a note for every line, then asking how the bill is worked out](docs/demo.gif)
+
+<div align="center"><sub>Recorded in the real app with sample answers. Real answers depend on the model you pick. <a href="docs/demo.mp4">Watch in full quality</a></sub></div>
+
+## What it does
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/explain.png" alt="Each line of a function joined by a bracket to its note"><br><b>A note for every line</b><br>What the line is, what it does with your real values, and why your project needs it.</td>
+<td width="50%" valign="top"><img src="docs/fits.png" alt="A flow from main.py through cart_total and add_tax to the printed bill"><br><b>Where it fits</b><br>What runs before and after, with links to the code it uses and the code that uses it.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/listen.png" alt="A small pill saying Listening at the bottom of the screen"><br><b>Ask out loud</b><br>Press, speak, stop. It hears the silence and answers, wherever you are.</td>
+<td width="50%" valign="top"><img src="docs/ask.png" alt="An answer about the project that lists three files and lines to read"><br><b>Answers you can check</b><br>Project answers name the files and lines to open. Files the model made up are dropped.</td>
+</tr>
+</table>
 
 ## Install
 
@@ -34,8 +56,6 @@ Then:
 | Click **Copy notes** | Everything on the card as Markdown |
 
 Listening stops by itself when you do. Esc cancels it, and hides the card when the card is focused. Both hotkeys can be changed in Settings. File links open in VS Code.
-
-![A question about the project, answered with the files to look at and the order things happen in](docs/question.png)
 
 ## Cost
 
@@ -83,9 +103,7 @@ npm start
 
 ## Contributing
 
-Bug reports and pull requests are welcome. For a wrong or odd explanation, please include the model name. For a selection that did not copy, include the app you were in.
-
-The app has no runtime dependencies beyond Electron, and it should stay easy to read. Please keep changes small and add a test for a bug you fix.
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) is short.
 
 ## License
 
