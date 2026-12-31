@@ -80,20 +80,25 @@ function addNote({ from, to, label = '', what = '', why }) {
   const next = Math.min(page.lines.length, ...[...page.notes.keys()].filter((s) => s > start));
   const end = Math.min(Number(to) - page.first + 1, next);
   if (!(start >= 0 && end > start)) return;
-  page.notes.set(start, { to: end, label, what, why });
+  page.notes.set(start, { to: end, label: words(label), what: words(what), why: words(why) });
   drawRows(start);
 }
 
+// Models sometimes send a list or an object where a sentence belongs.
+const words = (value) => (typeof value === 'string' ? value : value == null ? '' : [value].flat().map((v) => (typeof v === 'object' ? Object.values(v ?? {}).join(' ') : v)).join(' '));
+
 function addItem(item) {
   if (item.t === 'summary') {
-    $('summary').textContent = item.text;
-    say(item.text);
+    const first = !$('summary').textContent; // some models repeat it at the end
+    $('summary').textContent = words(item.text);
+    if (first) say(words(item.text));
   }
   if (item.t === 'note' && page) addNote(item);
-  if (item.t === 'file') $('files').append(el('li', {}, el('div', {}, fileLink(item.path, item.line), el('p', { textContent: item.note }))));
+  if (item.t === 'file') $('files').append(el('li', {}, el('div', {}, fileLink(item.path, item.line), el('p', { textContent: words(item.note) }))));
   if (item.t === 'flow' && Array.isArray(item.steps)) {
-    $('flow').replaceChildren(...item.steps.map((s) => el('li', {}, el('div', { className: s.here ? 'here' : '' }, el('b', { textContent: s.name }), el('span', { textContent: s.note ?? '' })))));
-    $('flow-box').hidden = !item.steps.length;
+    const steps = item.steps.filter((s) => s?.name);
+    $('flow').replaceChildren(...steps.map((s) => el('li', {}, el('div', { className: s.here ? 'here' : '' }, el('b', { textContent: words(s.name) }), el('span', { textContent: words(s.note) })))));
+    $('flow-box').hidden = !steps.length;
   }
 }
 

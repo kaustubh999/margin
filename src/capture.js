@@ -25,6 +25,7 @@ function start() {
 async function copySelection() {
   if (process.platform === 'linux') return { text: await clipboard.selection.readText(), title: '' };
   if (!helper) return NOTHING; // macOS needs an accessibility permission, so it uses the clipboard button
+  const before = await clipboard.readText().catch(() => '');
   const reply = await new Promise((resolve) => {
     // Start over after a timeout, or its late answer would be taken for the next one.
     const timer = setTimeout(() => { stop(); start(); resolve(null); }, 4000);
@@ -40,6 +41,7 @@ async function copySelection() {
     if (tries) await sleep(40);
     text = await clipboard.readText().catch(() => '');
   }
+  if (text && before) await clipboard.writeText(before).catch(() => {}); // give back what was copied earlier
   return { text, title };
 }
 

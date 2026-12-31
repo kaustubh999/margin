@@ -6,6 +6,7 @@ const path = require('node:path');
 const PILL = { width: 300, height: 112 };
 const SMALLEST = { width: 596, height: 400 };
 let card, pill;
+let wanted = { width: 900, height: 680 }; // the size the reader chose, which a small screen may not have room for
 const views = new Map(); // window -> { id, image, area } of the screen behind it
 
 function open(options, page) {
@@ -26,7 +27,7 @@ async function create() {
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(allowed(contents, permission)));
   session.defaultSession.setPermissionCheckHandler(allowed);
 
-  card = await open({ width: 900, height: 680, title: 'Margin' }, 'card.html');
+  card = await open({ ...wanted, title: 'Margin' }, 'card.html');
   pill = await open({ ...PILL, focusable: false, title: 'Margin voice' }, 'pill.html');
   pill.setAlwaysOnTop(true, 'screen-saver');
 }
@@ -66,6 +67,11 @@ async function look(glass, moveCard = false) {
   }
 }
 
+function clearGlass() {
+  views.clear();
+  for (const win of [card, pill]) send(win, 'behind', { image: null });
+}
+
 // Tells a window which part of the picture is behind it, so the glass moves over the screen as you drag it.
 function place(win) {
   const view = views.get(win);
@@ -83,11 +89,13 @@ function appear(win, show) {
 
 // ---------- showing and moving ----------
 
+const fitting = (area) => ({ width: Math.min(wanted.width, area.width), height: Math.min(wanted.height, area.height) });
+
 // Beside the cursor, on whichever side has room, without taking focus from the editor.
 function showCard() {
   const cursor = screen.getCursorScreenPoint();
   const area = displayNow().workArea;
-  const { width, height } = card.getBounds();
+  const { width, height } = fitting(area);
   const right = cursor.x + 12;
   const x = right + width <= area.x + area.width ? right : cursor.x - width - 12;
   card.setBounds({
@@ -101,7 +109,9 @@ function showCard() {
 async function focusCard(glass) {
   if (!card.isVisible()) {
     await look(glass);
-    card.center();
+    const area = displayNow().workArea;
+    const { width, height } = fitting(area);
+    card.setBounds({ x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2), width, height });
   }
   appear(card, () => card.show());
 }
@@ -116,15 +126,15 @@ function showPill() {
 function resizeCard({ width, height }) {
   const { x, y } = card.getBounds();
   const area = screen.getDisplayMatching(card.getBounds()).workArea;
-  card.setBounds({
-    x, y,
+  wanted = {
     width: clamp(width, SMALLEST.width, area.x + area.width - x),
     height: clamp(height, SMALLEST.height, area.y + area.height - y),
-  });
+  };
+  card.setBounds({ x, y, ...wanted });
 }
 
 module.exports = {
-  create, look, showCard, focusCard, showPill, resizeCard,
+  create, look, clearGlass, showCard, focusCard, showPill, resizeCard,
   hideCard: () => card.hide(),
   hidePill: () => pill.hide(),
   cardVisible: () => card.isVisible(),

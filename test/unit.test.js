@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { scan, locate, references, search, brief } = require('../src/project');
-const { chat, transcribe, objects } = require('../src/ai');
+const { roomFor, chat, transcribe, objects, explainMessages } = require('../src/ai');
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'margin-'));
 fs.cpSync(path.join(__dirname, 'sample'), folder, { recursive: true });
@@ -100,6 +100,40 @@ test('chat streams text, survives split letters, and explains errors', async () 
   }
   server.close();
   await assert.rejects(chat({ ...config, baseUrl: 'http://localhost:9' }, [], () => {}), /Could not reach localhost:9/);
+});
+
+test('chat hides thinking, skips broken chunks, and explains a dropped connection', async () => {
+  const say = (text) => `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`;
+  let parts = [say('<thi'), say('nk>hmm {"t":"note"}'), 'data: {broken\n\n', say('</think>\n\nhel'), say('lo <b>'), 'data: [DONE]\n\n'];
+  let drop = false;
+  const server = serve(async (req, res) => {
+    for (const part of parts) { res.write(part); await new Promise((r) => { setTimeout(r, 5); }); }
+    if (drop) res.destroy(); else res.end();
+  });
+  const config = { baseUrl: server.url, model: 'm', key: '' };
+  let seen = '';
+  assert.equal(await chat(config, [], (t) => { seen += t; }), 'hello <b>');
+  assert.equal(seen, 'hello <b>');
+  parts = [say('half')];
+  drop = true;
+  await assert.rejects(chat(config, [], () => {}), /connection dropped/);
+  server.close();
+});
+
+test('a local model gets a short prompt with the code at the end', () => {
+  const long = 'x'.repeat(50_000);
+  const [, user] = explainMessages({ lines: ['a = 1'], first: 7, brief: long, context: long, refs: [], room: roomFor('http://localhost:11434/v1') });
+  assert.ok(user.content.length < 7000);
+  assert.ok(user.content.trimEnd().endsWith('7| a = 1'));
+});
+
+test('linked code is found in many languages, and common words are not guessed at', () => {
+  const link = (files, code) => references({ files: new Map(Object.entries(files)) }, code, null).map((r) => `${r.name} ${r.file}:${r.line}`);
+  assert.deepEqual(link({ 'B.java': 'class B {\n  public static int total(int n) {\n' }, 'return total(3);'), ['total B.java:2']);
+  assert.deepEqual(link({ 'b.go': 'func (s *Server) Serve() error {\n' }, 's.Serve()'), ['Serve b.go:1']);
+  assert.deepEqual(link({ 'b.kt': 'fun greet(n: String) {}' }, 'greet("x")'), ['greet b.kt:1']);
+  assert.deepEqual(link({ 'b.js': '// the type order uses\nfunction f() {\n  const order = 1;\n}' }, 'send(order);'), []);
+  assert.deepEqual(link({ 'a.py': 'def go(): x', 'util/tax.py': 'def rate(): 1', 'z.py': 'def rate(): 2' }, 'from util.tax import rate\nrate()'), ['rate util/tax.py:1']);
 });
 
 test('the key is never sent over plain http', async () => {

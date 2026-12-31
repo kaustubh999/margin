@@ -4,7 +4,7 @@ const settings = require('./settings');
 const windows = require('./windows');
 const capture = require('./capture');
 const { scan, locate, references, around, search, brief } = require('./project');
-const { chat, transcribe, objects, explainMessages, tourMessages, projectMessages, followUp } = require('./ai');
+const { roomFor, chat, transcribe, objects, explainMessages, tourMessages, projectMessages, followUp } = require('./ai');
 
 const MAX_LINES = 300;
 const MAX_CHARS = 30_000;
@@ -20,6 +20,7 @@ let running = null;
 // ---------- asking the AI ----------
 
 const service = () => ({ ...settings.get(), key: settings.key() });
+const room = () => roomFor(settings.get().baseUrl);
 
 async function run(messages, onText) {
   running?.abort();
@@ -79,7 +80,7 @@ async function explain(code, title, question) {
     refs: refs.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
   });
   await writeNotes(explainMessages({
-    lines, first, here, refs, question,
+    lines, first, here, refs, question, room: room(),
     brief: found && brief(found),
     context: here && around(found, here, lines.length),
   }));
@@ -93,7 +94,7 @@ async function aboutProject(question, cursorLine = '') {
   if (!found.files.size) return toCard('error', { message: `No code files found in ${settings.get().project}.` });
   shown = { code: '', title: '' };
   toCard('project', { project: found.name, count: found.files.size, question });
-  await writeNotes(question ? projectMessages(question, brief(found), search(found, `${question} ${cursorLine}`), cursorLine) : tourMessages(found, brief(found)));
+  await writeNotes(question ? projectMessages(question, brief(found), search(found, `${question} ${cursorLine}`), cursorLine, room()) : tourMessages(found, brief(found), room()));
 }
 
 async function askMore(question) {
@@ -216,6 +217,7 @@ ipcMain.handle('save', (_e, changes) => {
       throw new Error(`${taken.join(' and ')} is used by another app. Choose a different hotkey.`);
     }
     settings.store(next);
+    if (!next.glass) windows.clearGlass();
     return { settings: settings.visible() };
   } catch (err) {
     return { error: err.message };

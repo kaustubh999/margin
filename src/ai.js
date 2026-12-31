@@ -38,23 +38,45 @@ Only markdown allowed: backticks around code. If the project files do not show t
 
 const numbered = (lines, first) => lines.map((l, i) => `${first + i}| ${l}`).join('\n');
 
-function explainMessages({ lines, first, brief, here, context, refs, question }) {
-  const parts = [`CODE TO EXPLAIN${here ? ` (${here.file})` : ''}\n${numbered(lines, first)}`];
-  if (context) parts.push(`AROUND IT IN THE FILE\n${context}`);
-  if (refs?.length) parts.push(`LINKED CODE\n${refs.map((r) => `${r.name} ${r.kind} in ${r.file}:${r.line}\n${r.text}`).join('\n\n')}`);
-  if (brief) parts.push(brief);
+// Material in order of worth, cut to fit. The least useful goes first in the prompt and what matters most goes
+// last: models follow the end best, and small local ones silently drop the beginning when a prompt is too long.
+function material(parts, room) {
+  const kept = [];
+  for (const text of parts.filter(Boolean)) {
+    if (room < 200) break;
+    kept.unshift(text.slice(0, room));
+    room -= text.length;
+  }
+  return kept;
+}
+
+// A local model usually has room for about 4,000 tokens, prompt and answer together.
+const roomFor = (baseUrl) => (baseUrl.startsWith('http:') ? 6000 : 60_000);
+
+function explainMessages({ lines, first, brief, here, context, refs, question, room }) {
+  const code = `CODE TO EXPLAIN${here ? ` (${here.file})` : ''}\n${numbered(lines, first)}`;
+  const parts = material([
+    refs?.length && `LINKED CODE\n${refs.map((r) => `${r.name} ${r.kind} in ${r.file}:${r.line}\n${r.text}`).join('\n\n')}`,
+    context && `AROUND IT IN THE FILE\n${context}`,
+    brief,
+  ], room - code.length);
+  parts.push(code);
   if (question) parts.push(`THE READER ASKS: ${question}\nAnswer this in the summary, in up to five sentences. Then write the notes as usual.`);
   return [{ role: 'system', content: EXPLAIN }, { role: 'user', content: parts.join('\n\n') }];
 }
 
-const tourMessages = (project, brief) => {
+const tourMessages = (project, brief, room) => {
   const heads = [...project.files].slice(0, 40).map(([f, t]) => `--- ${f}\n${t.slice(0, 600)}`);
-  return [{ role: 'system', content: TOUR }, { role: 'user', content: `${brief}\n\nSTART OF EACH FILE\n${heads.join('\n')}` }];
+  return [{ role: 'system', content: TOUR }, { role: 'user', content: material([brief, `START OF EACH FILE\n${heads.join('\n')}`], room).join('\n\n') }];
 };
 
-const projectMessages = (question, brief, found, cursorLine) => [
+const projectMessages = (question, brief, found, cursorLine, room) => [
   { role: 'system', content: PROJECT },
-  { role: 'user', content: `${brief}\n\nLIKELY PLACES\n${found.map((f) => `--- ${f.file}\n${f.text}`).join('\n')}${cursorLine && `\n\nThe reader's cursor is on this line: ${cursorLine}`}\n\nQUESTION: ${question}` },
+  { role: 'user', content: [
+    ...material([found.length && `LIKELY PLACES, BEST FIRST\n${found.map((f) => `--- ${f.file}\n${f.text}`).join('\n')}`, brief], room),
+    cursorLine && `The reader's cursor is on this line: ${cursorLine}`,
+    `QUESTION: ${question}`,
+  ].filter(Boolean).join('\n\n') },
 ];
 
 const followUp = (history, question) => [...history, { role: 'user', content: `${ANSWER}\n\nQUESTION: ${question}` }];
@@ -94,10 +116,16 @@ async function chat({ baseUrl, model, key }, messages, onText, signal) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, messages, stream: true }),
   });
+  if (res.headers.get('content-type')?.includes('application/json')) { // a service that does not stream
+    const text = withoutThinking((await res.json()).choices?.[0]?.message?.content ?? '').trim();
+    onText(text);
+    return text;
+  }
+  let raw = '';
   let full = '';
   let buffer = '';
   const decoder = new TextDecoder();
-  for await (const bytes of res.body) {
+  for await (const bytes of pieces(res.body)) {
     buffer += decoder.decode(bytes, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop();
@@ -105,13 +133,30 @@ async function chat({ baseUrl, model, key }, messages, onText, signal) {
       if (!line.startsWith('data:')) continue; // OpenRouter sends ": PROCESSING" comments
       const data = line.slice(5).trim();
       if (data === '[DONE]') return full.trim();
-      const chunk = JSON.parse(data);
+      let chunk;
+      try { chunk = JSON.parse(data); } catch { continue; }
       if (chunk.error) throw new Error(chunk.error.message);
       const text = chunk.choices?.[0]?.delta?.content;
-      if (text) { full += text; onText(text); }
+      if (!text) continue;
+      raw += text;
+      const visible = withoutThinking(raw);
+      if (visible.length > full.length) onText(visible.slice(full.length));
+      full = visible;
     }
   }
   return full.trim();
+}
+
+// Some local models think out loud first, between <think> tags.
+const withoutThinking = (text) => ('<think>'.startsWith(text.trim().slice(0, 7)) ? text.replace(/^\s*(<think>[\s\S]*?(<\/think>\s*|$)|<?t?h?i?n?k?$)/, '') : text);
+
+async function* pieces(body) {
+  try {
+    yield* body;
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    throw new Error('The connection dropped before the answer was finished. Try again.');
+  }
 }
 
 // Pulls {"t": ...} objects out of streamed text as each one closes, ignoring anything around them.
@@ -151,4 +196,4 @@ function closing(s, i) {
   return -1;
 }
 
-module.exports = { chat, transcribe, objects, explainMessages, tourMessages, projectMessages, followUp };
+module.exports = { roomFor, chat, transcribe, objects, explainMessages, tourMessages, projectMessages, followUp };
