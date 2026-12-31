@@ -1,10 +1,11 @@
 // How well does a real model write notes? Uses Margin's own prompts and parser.
-// Usage: node test/models.js http://localhost:11434/v1 qwen2.5-coder:7b   (OPENROUTER_API_KEY is used for https)
+// Usage: node test/models.js http://localhost:11434/v1 gemma3:4b   (OPENROUTER_API_KEY is used for https)
+// On your own code: ... gemma3:4b <project folder> <file> <first line> <last line> [question about the project]
 const path = require('node:path');
 const { realPath, scan, locate, references, around, search, brief } = require('../src/project');
 const { roomFor, chat, objects, explainMessages, projectMessages, tourMessages } = require('../src/ai');
 
-const [baseUrl, model] = process.argv.slice(2);
+const [baseUrl, model, folder, file, first, last, asked] = process.argv.slice(2);
 const service = { baseUrl, model, key: process.env.OPENROUTER_API_KEY };
 const room = roomFor(baseUrl);
 
@@ -46,6 +47,11 @@ async function question(root, text) {
 
 (async () => {
   console.log(`# ${model}`);
+  if (folder) {
+    await explain(folder, file, Number(first), Number(last));
+    if (asked) await question(folder, asked);
+    return;
+  }
   const sample = path.join(__dirname, 'sample');
   const margin = path.join(__dirname, '..');
   await explain(sample, 'shop/cart.py', 4, 8);

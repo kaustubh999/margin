@@ -191,7 +191,7 @@ function search(project, question, max = 9, span = 40) {
     const hits = small.map((line) => inFile.filter((w) => line.includes(w)));
     const named = hits.map((hit, i) => (hit.length ? defines(lines[i], file)?.toLowerCase() : null));
     for (let from = 0; from < lines.length; from += span / 2) {
-      let score = inPath * 0.6;
+      let score = 0;
       for (const w of inFile) {
         let count = 0;
         let inName = false;
@@ -202,7 +202,8 @@ function search(project, question, max = 9, span = 40) {
         }
         if (count) score += rarity.get(w) * (1 + Math.min(count - 1, 4) * 0.12 + (inName ? 1.2 : 0));
       }
-      parts.push({ file, lines, from, score });
+      // Tests talk about everything but explain little.
+      parts.push({ file, lines, from, score: (score + inPath * 0.6) * (/(^|[/_.-])(tests?|spec)([/_.-]|$)/.test(name) ? 0.6 : 1) });
     }
   }
 
