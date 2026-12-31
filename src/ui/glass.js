@@ -42,6 +42,28 @@ function shapeLens() {
   pane.style.setProperty('--ring', `url(${ringUrl})`);
 }
 
+// The strongest colour behind the glass becomes the colour of the liquid. A grey screen leaves it as it was.
+async function takeColour(picture) {
+  const image = new Image();
+  image.src = picture;
+  await image.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: 48, height: 27 });
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, 48, 27);
+  const { data } = context.getImageData(0, 0, 48, 27);
+  const strength = new Array(24).fill(0); // one for every 15 degrees of the colour wheel
+  for (let i = 0; i < data.length; i += 4) {
+    const [l, m, s] = [[0.4122, 0.5363, 0.0514], [0.2119, 0.6807, 0.1074], [0.0883, 0.2817, 0.63]]
+      .map((k) => Math.cbrt(k.reduce((sum, v, j) => sum + v * (data[i + j] / 255) ** 2.2, 0)));
+    const a = 1.978 * l - 2.4286 * m + 0.4506 * s;
+    const b = 0.0259 * l + 0.7828 * m - 0.8087 * s;
+    const chroma = Math.hypot(a, b);
+    if (chroma > 0.04) strength[Math.floor(((Math.atan2(b, a) / Math.PI) * 12 + 24) % 24)] += chroma;
+  }
+  const best = strength.indexOf(Math.max(...strength));
+  if (strength[best] > 1.5) document.documentElement.style.setProperty('--hue', best * 15 + 7);
+}
+
 let queued = 0;
 new ResizeObserver(() => {
   cancelAnimationFrame(queued);
@@ -52,6 +74,7 @@ margin.onEvent((e) => {
   if (e.type === 'behind') {
     pane.classList.toggle('plain', !e.image);
     pane.style.setProperty('--picture', e.image ? `url(${e.image})` : 'none');
+    if (e.image) takeColour(e.image).catch(() => {});
     pane.style.setProperty('--w', `${e.width}px`);
     pane.style.setProperty('--h', `${e.height}px`);
   }
