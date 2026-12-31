@@ -1,75 +1,20 @@
-name: Test and build
-on:
-  push: { branches: [main], tags: ['v*'] }
-  pull_request:
-permissions:
-  contents: read
-concurrency:
-  group: ${{ github.ref }}
-  cancel-in-progress: true
+name: Diagnose
+on: { push: { branches: [diag] } }
+permissions: { contents: read }
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix: { os: [windows-latest, ubuntu-latest] }
-    runs-on: ${{ matrix.os }}
+  spoken:
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm test
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xdotool xvfb && xvfb-run -a npm run test:app
-      - if: runner.os == 'Windows'
-        run: npm run test:app
-  build:
-    needs: test
-    strategy:
-      matrix: { os: [windows-latest, ubuntu-latest] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run dist
-      - name: Install it and check that it starts
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Start-Process (Get-Item dist/*.exe) -ArgumentList '/S' -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Margin.exe | Select-Object -First 1
-          Start-Process $exe.FullName
-          Start-Sleep 15
-          if (-not (Get-Process Margin -ErrorAction SilentlyContinue)) { throw 'Margin is not running' }
-          $helper = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like '*app.asar.unpacked*capture.ps1*'
-          if (-not $helper) { throw 'The selection helper is not running' }
-          Write-Output "Running: $($exe.FullName)"
-          Stop-Process -Name Margin -Force
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.os }}
-          path: |
-            dist/*.exe
-            dist/*.AppImage
-          if-no-files-found: error
-  # Publishing a release for a new v* tag on GitHub fills it with the installers.
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with: { path: files, merge-multiple: true }
-      - run: cd files && sha256sum * > SHA256SUMS.txt
+        with: { node-version: 24 }
+      - run: sudo apt-get update -q > /dev/null; sudo apt-get install -y -q espeak-ng ffmpeg xdotool xvfb > /dev/null; pip install -q --break-system-packages faster-whisper 2>&1 | tail -2; npm ci > /dev/null
       - run: |
-          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Margin $GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" files/* --clobber
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
+          espeak-ng -v en-us -s 145 -w q.wav "What is the magic number for?"
+          ffmpeg -v error -y -i q.wav -af "adelay=500,apad=pad_dur=14,volume=2" -ar 16000 -ac 1 mic.wav
+          MIC=$PWD/mic.wav KEEP=$PWD/heard.wav xvfb-run -a npm run test:app | grep -E "voice|Error"
+          python3 s.py > s.log 2>&1 &
+          for i in $(seq 60); do grep -q ready s.log && break; sleep 3; done
+          node -e "const {transcribe}=require('./src/ai');transcribe({baseUrl:'http://localhost:8000/v1',voiceUrl:'',voiceModel:'whisper',key:''},require('fs').readFileSync('heard.wav')).then(t=>console.log('RESULT heard: '+t),e=>console.log('RESULT failed: '+e.message))"
+          tail -8 s.log

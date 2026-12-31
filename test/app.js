@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
   req.on('end', async () => {
     const body = Buffer.concat(chunks);
     if (failWith) { res.writeHead(failWith); return res.end('{"error":{"message":"free-models-per-day"}}'); }
-    if (req.url.endsWith('/audio/transcriptions')) { calls.push({ audio: body }); return res.end(JSON.stringify({ text: spoken })); }
+    if (req.url.endsWith('/audio/transcriptions')) { calls.push({ audio: body }); if (process.env.KEEP) fs.writeFileSync(process.env.KEEP, body.subarray(body.indexOf('RIFF'))); return res.end(JSON.stringify({ text: spoken })); }
     const { messages } = JSON.parse(body);
     calls.push({ messages });
     const lines = messages.length > 2 ? MORE : (messages[0].content.startsWith('You write margin notes') ? NOTES : PLACES).map((o) => JSON.stringify(o)).join('\n');
@@ -86,7 +86,7 @@ const holdExplain = () => (windows
 async function main() {
   const app = await _electron.launch({
     args: [...(windows ? [] : ['--no-sandbox']), `--user-data-dir=${path.join(temp, 'data')}`,
-      '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${microphone()}`, root],
+      '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${process.env.MIC || microphone()}`, root],
   });
   await app.firstWindow();
   while (app.windows().length < 2) await pause(50);
