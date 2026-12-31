@@ -3,7 +3,7 @@ const path = require('node:path');
 const settings = require('./settings');
 const windows = require('./windows');
 const capture = require('./capture');
-const { scan, locate, references, around, search, brief } = require('./project');
+const { realPath, scan, locate, references, around, search, brief } = require('./project');
 const { roomFor, chat, transcribe, objects, explainMessages, tourMessages, projectMessages, followUp } = require('./ai');
 
 const MAX_LINES = 300;
@@ -14,7 +14,7 @@ const openCard = () => windows.focusCard(settings.get().glass);
 let tray;
 let project = null;
 let history = []; // the finished conversation on screen, empty while notes are being written
-let shown = { code: '', title: '' }; // the code on screen, to tell a follow-up from a new question
+let shown = { code: '', title: '', first: 1 }; // the code on screen, to tell a follow-up from a new question
 let running = null;
 
 // ---------- asking the AI ----------
@@ -40,11 +40,13 @@ async function run(messages, onText) {
 async function writeNotes(messages) {
   history = [];
   let count = 0;
+  const named = new Set();
   const reply = await run(messages, objects((item) => {
     if (item.t === 'file') {
-      const text = project.files.get(item.path);
-      if (text === undefined) return; // the model made this file up
-      if (!(item.line >= 1 && item.line <= text.split('\n').length)) delete item.line;
+      item.path = realPath(project, item.path);
+      if (!item.path || named.has(item.path + item.line)) return; // made up, or named before
+      named.add(item.path + item.line);
+      if (!(item.line >= 1 && item.line <= project.files.get(item.path).split('\n').length)) delete item.line;
     }
     count++;
     toCard('item', { item });
@@ -74,13 +76,13 @@ async function explain(code, title, question) {
   const here = where.pick;
   const refs = found ? references(found, code, here) : [];
   const first = here?.line ?? 1;
-  shown = { code, title };
+  shown = { code, title, first };
   toCard('explain', {
     lines, first, here, question, count: where.count, project: found?.name,
     refs: refs.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
   });
   await writeNotes(explainMessages({
-    lines, first, here, refs, question, room: room(),
+    lines, here, refs, question, room: room(),
     brief: found && brief(found),
     context: here && around(found, here, lines.length),
   }));
@@ -92,14 +94,14 @@ async function aboutProject(question, cursorLine = '') {
   const found = await loadProject();
   if (!found) return toCard('error', { message: 'Select some code first, or choose a project folder in Settings.' });
   if (!found.files.size) return toCard('error', { message: `No code files found in ${settings.get().project}.` });
-  shown = { code: '', title: '' };
+  shown = { code: '', title: '', first: 1 };
   toCard('project', { project: found.name, count: found.files.size, question });
   await writeNotes(question ? projectMessages(question, brief(found), search(found, `${question} ${cursorLine}`), cursorLine, room()) : tourMessages(found, brief(found), room()));
 }
 
 async function askMore(question) {
   toCard('asked', { question });
-  const messages = followUp(history, question);
+  const messages = followUp(history, question, shown.first);
   const reply = await run(messages, (text) => toCard('answer', { text }));
   if (reply === null) return;
   history = [...messages, { role: 'assistant', content: reply }];

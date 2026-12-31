@@ -4,7 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { scan, locate, references, search, brief } = require('../src/project');
+const { realPath, scan, locate, references, search, brief } = require('../src/project');
 const { roomFor, chat, transcribe, objects, explainMessages } = require('../src/ai');
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'margin-'));
@@ -67,6 +67,14 @@ test('objects gets past a stray quote and keeps regex backslashes', () => {
   assert.deepEqual(got, ['one', '\\d+ is digits, \\n a break', 'four']);
 });
 
+test('realPath forgives small slips and refuses made-up files', async () => {
+  const p = await sample;
+  assert.equal(realPath(p, './shop/cart.py'), 'shop/cart.py');
+  assert.equal(realPath(p, 'files/shop\\cart.py'), 'shop/cart.py');
+  assert.equal(realPath(p, 'tax.py'), 'shop/tax.py');
+  assert.equal(realPath(p, 'shop/bill.py'), null);
+});
+
 test('search brings back the part of the project a question is about', async () => {
   const found = search(await sample, 'How is the tax calculated?');
   assert.equal(found[0].file, 'shop/tax.py');
@@ -122,9 +130,9 @@ test('chat hides thinking, skips broken chunks, and explains a dropped connectio
 
 test('a local model gets a short prompt with the code at the end', () => {
   const long = 'x'.repeat(50_000);
-  const [, user] = explainMessages({ lines: ['a = 1'], first: 7, brief: long, context: long, refs: [], room: roomFor('http://localhost:11434/v1') });
+  const [, user] = explainMessages({ lines: ['a = 1'], brief: long, context: long, refs: [], room: roomFor('http://localhost:11434/v1') });
   assert.ok(user.content.length < 7000);
-  assert.ok(user.content.trimEnd().endsWith('7| a = 1'));
+  assert.ok(user.content.trimEnd().endsWith('1| a = 1\n\nWrite notes for lines 1 to 1.'));
 });
 
 test('linked code is found in many languages, and common words are not guessed at', () => {

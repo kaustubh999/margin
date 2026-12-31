@@ -74,18 +74,18 @@ function drawRows(latest) {
 }
 
 function addNote({ from, to, label = '', what = '', why }) {
-  let start = Number(from) - page.first;
+  let start = Number(from) - 1; // the model numbers the lines 1, 2, 3
   const taken = [...page.notes.entries()].reduce((max, [s, n]) => (s <= start ? Math.max(max, n.to) : max), 0);
   start = Math.max(start, taken); // overlapping notes would hide code
   const next = Math.min(page.lines.length, ...[...page.notes.keys()].filter((s) => s > start));
-  const end = Math.min(Number(to) - page.first + 1, next);
+  const end = Math.min(Number(to), next);
   if (!(start >= 0 && end > start)) return;
   page.notes.set(start, { to: end, label: words(label), what: words(what), why: words(why) });
   drawRows(start);
 }
 
 // Models sometimes send a list or an object where a sentence belongs.
-const words = (value) => (typeof value === 'string' ? value : value == null ? '' : [value].flat().map((v) => (typeof v === 'object' ? Object.values(v ?? {}).join(' ') : v)).join(' '));
+const words = (value) => (typeof value === 'string' ? value.replace(/\\([_*`#])/g, '$1') : value == null ? '' : [value].flat().map((v) => (typeof v === 'object' ? Object.values(v ?? {}).join(' ') : v)).join(' '));
 
 function addItem(item) {
   if (item.t === 'summary') {

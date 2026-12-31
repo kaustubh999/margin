@@ -222,6 +222,14 @@ function search(project, question, max = 9, span = 40) {
 const stem = (word) => (word.length > 4 ? word.replace(/(ations?|ings?|ed|es|s|e)$/, '').slice(0, 9) : word);
 
 const brief = (project, max = 200) =>
-  `Project: ${project.name}\n${project.about}\n--- files (${project.files.size})\n${[...project.files.keys()].slice(0, max).join('\n')}`;
+  `Project: ${project.name}\n${project.about}\n\nALL FILES\n${[...project.files.keys()].slice(0, max).join('\n')}`;
 
-module.exports = { scan, locate, references, around, search, brief };
+// The project file a model means, even when it adds a folder in front or leaves one out.
+function realPath(project, said) {
+  const name = String(said).replace(/\\/g, '/').replace(/^(\.?\/)+/, '');
+  if (project.files.has(name)) return name;
+  const like = [...project.files.keys()].filter((file) => name.endsWith(`/${file}`) || file.endsWith(`/${name}`));
+  return like.length === 1 ? like[0] : null;
+}
+
+module.exports = { realPath, scan, locate, references, around, search, brief };

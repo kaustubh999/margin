@@ -17,10 +17,10 @@ const step = (name) => console.log(`ok  ${name}`);
 
 const NOTES = [
   { t: 'summary', text: 'Adds up the price of everything in the cart, then hands the total to the tax function.' },
-  { t: 'note', from: 4, to: 4, label: 'Function definition', what: 'def creates a function: a named block of code you can run later. This one is called cart_total and it receives a list named items.', why: 'main.py calls it to get the final bill.' },
-  { t: 'note', from: 5, to: 5, label: 'Variable', what: 'total is a name that holds a number. It starts at 0 because nothing has been added yet.' },
-  { t: 'note', from: 6, to: 7, label: 'For loop', what: 'Goes through the cart one item at a time, multiplies price by qty, and adds the result to total.' },
-  { t: 'note', from: 8, to: 8, label: 'Return and function call', what: 'Sends total to add_tax, then gives back whatever add_tax answers.', why: 'add_tax lives in shop/tax.py and adds 18% tax.' },
+  { t: 'note', from: 1, to: 1, label: 'Function definition', what: 'def creates a function: a named block of code you can run later. This one is called cart_total and it receives a list named items.', why: 'main.py calls it to get the final bill.' },
+  { t: 'note', from: 2, to: 2, label: 'Variable', what: 'total is a name that holds a number. It starts at 0 because nothing has been added yet.' },
+  { t: 'note', from: 3, to: 4, label: 'For loop', what: 'Goes through the cart one item at a time, multiplies price by qty, and adds the result to total.' },
+  { t: 'note', from: 5, to: 5, label: 'Return and function call', what: 'Sends total to add_tax, then gives back whatever add_tax answers.', why: 'add_tax lives in shop/tax.py and adds 18% tax.' },
   { t: 'flow', steps: [{ name: 'main.py', note: 'has the items' }, { name: 'cart_total', note: 'adds them up', here: true }, { name: 'add_tax', note: 'adds 18%' }, { name: 'Printed bill' }] },
 ];
 const PLACES = [
@@ -140,6 +140,7 @@ async function main() {
   await finished();
   assert.equal(await card.textContent('#title'), 'shop/cart.py');
   assert.equal(await card.locator('.noted').count(), 4);
+  assert.deepEqual(await card.locator('.noted pre i').allTextContents(), ['4', '5', '6', '7', '8'], 'the reader sees the real line numbers');
   assert.match(calls.at(-1).messages[1].content, /add_tax defined in shop\/tax\.py:4/);
   assert.equal(await visible(card), true);
   await shot('notes');
