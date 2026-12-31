@@ -11,7 +11,7 @@
 
 </div>
 
-You are reading code you did not write. Select it, press a hotkey, and a card opens beside your cursor: your code on the left, what each part means on the right. Or press another hotkey and ask out loud.
+You are reading code you did not write. Select it, press a hotkey, and a card of liquid glass opens beside your cursor: your code on the left, what each part means on the right. Or press another hotkey and ask out loud.
 
 Margin is made for people learning to read code. It knows your project folder, so it explains what a line does *in your project*, not just in general.
 
@@ -27,7 +27,7 @@ Margin is made for people learning to read code. It knows your project folder, s
 <td width="50%" valign="top"><img src="docs/fits.png" alt="A flow from main.py through cart_total and add_tax to the printed bill"><br><b>Where it fits</b><br>What runs before and after, with links to the code it uses and the code that uses it.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/listen.png" alt="A small pill saying Listening at the bottom of the screen"><br><b>Ask out loud</b><br>Press, speak, stop. It hears the silence and answers, wherever you are.</td>
+<td width="50%" valign="top"><img src="docs/listen.png" alt="A small pill saying Listening at the bottom of the screen"><br><b>Ask out loud</b><br>Press, speak, stop. The orb moves with your voice, hears the silence, and answers.</td>
 <td width="50%" valign="top"><img src="docs/ask.png" alt="An answer about the project that lists three files and lines to read"><br><b>Answers you can check</b><br>Project answers name the files and lines to open. Files the model made up are dropped.</td>
 </tr>
 </table>
@@ -55,7 +55,7 @@ Then:
 | Type in the box at the bottom | A follow-up answer |
 | Click **Copy notes** | Everything on the card as Markdown |
 
-Listening stops by itself when you do. Esc cancels it, and hides the card when the card is focused. Both hotkeys can be changed in Settings. File links open in VS Code.
+You can also click the orb on the card to ask. Listening stops by itself when you do. Esc cancels it, and hides the card when the card is focused. Drag the card by its top, and resize it from its bottom right corner. Both hotkeys can be changed in Settings. File links open in VS Code.
 
 ## Cost
 
@@ -68,6 +68,8 @@ Voice uses a paid speech model, charged by the second. You need some OpenRouter 
 There is no Margin server. Your computer talks directly to the AI service you choose.
 
 **Sent when you ask something:** the code you selected, code around it and linked to it, your list of code file names, and the start of your README and package file. A project question also sends the parts of files that match it, and a tour sends the start of up to 40 files. A spoken question sends that recording.
+
+**Your screen:** the glass bends a small picture of what is behind it, taken just before a window opens. It stays in memory, is replaced by the next one, and is never saved or sent. Turn off *See-through glass* in Settings for a plain dark card and no picture.
 
 **Not read from your project:** hidden files and folders such as `.env`, installed packages, data and config formats like JSON and YAML (except the package file), and code files named config, settings, secrets or credentials. A password written inside any other code file can be sent like any other line, and so can anything you select yourself.
 
@@ -97,9 +99,12 @@ npm start
 | `src/ai.js` | Prompts, streaming, speech to text |
 | `src/capture.js`, `src/capture.ps1` | Copy the selection from the app in front |
 | `src/windows.js`, `src/ui/` | The card and the listening pill |
+| `src/ui/glass.js`, `src/ui/glass.css` | The liquid glass: picture, lens and orb |
 | `src/settings.js` | Settings and the encrypted key |
 
 `npm test` checks the logic. `npm run test:app` drives the real app with real hotkeys against a stand-in AI service (on Linux it needs `xdotool`). `npm run dist` builds an installer. Every push is tested on Windows and Linux.
+
+Prefer the first look, dark code on pale paper? It is kept on the [`v0.2` branch](https://github.com/kaustubh999/margin/tree/v0.2).
 
 ## Contributing
 

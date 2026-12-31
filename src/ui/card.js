@@ -170,7 +170,10 @@ function addQuestion({ question }) {
 }
 
 const events = {
-  reading: () => status('Reading…'),
+  reading() {
+    if (hidden) openPage('Margin'); // a card coming back must not flash its old notes
+    status('Reading…');
+  },
   explain({ lines, first, here, question, count, project, refs }) {
     openPage(here ? here.file : 'Selected code', question);
     $('flow-title').textContent = 'Where it fits';
