@@ -35,9 +35,11 @@ Margin is made for people learning to read code. It knows your project folder, s
 
 ## Install
 
-**Windows 10 and 11:** download `Margin-Setup` from [Releases](https://github.com/kaustubh999/margin/releases/latest) and run it. The installer is not code-signed yet, so Windows may warn you. Choose *More info*, then *Run anyway*, or build it yourself from source.
+Ready-made installers will be on the [Releases](https://github.com/kaustubh999/margin/releases) page. If that page is still empty, [run it from source](#run-from-source): four commands.
 
-**Linux (X11):** download the AppImage from the same page, or run from source.
+**Windows 10 and 11:** download `Margin-Setup` from that page and run it. The installer is not code-signed yet, so Windows may warn you. Choose *More info*, then *Run anyway*, or build it yourself from source.
+
+**Linux (X11):** download the AppImage from that page, or run from source.
 
 **macOS:** run from source. Hotkeys cannot copy your selection there yet, so copy the code yourself and click *Explain what I copied*.
 
