@@ -55,7 +55,7 @@ const fileLink = (file, line) => el('button', {
 });
 
 // All code shows at once. Notes bracket their own lines as they arrive.
-function drawRows() {
+function drawRows(latest) {
   const { lines, first, notes } = page;
   const rows = [];
   for (let i = 0; i < lines.length;) {
@@ -64,7 +64,7 @@ function drawRows() {
     if (!note) while (end < lines.length && !notes.has(end)) end++;
     const code = el('pre', {}, ...lines.slice(i, end).map((text, k) => el('div', {}, el('i', { textContent: first + i + k }), el('span', { textContent: text || ' ' }))));
     rows.push(note
-      ? el('div', { className: 'row noted' }, code, el('div', { className: 'bracket' }), el('div', { className: 'note' },
+      ? el('div', { className: i === latest ? 'row noted new' : 'row noted' }, code, el('div', { className: 'bracket' }), el('div', { className: 'note' },
         el('b', { textContent: note.label }), el('p', { textContent: note.what }),
         ...(note.why ? [el('p', { className: 'why', textContent: note.why })] : [])))
       : el('div', { className: 'row' }, code));
@@ -81,7 +81,7 @@ function addNote({ from, to, label = '', what = '', why }) {
   const end = Math.min(Number(to) - page.first + 1, next);
   if (!(start >= 0 && end > start)) return;
   page.notes.set(start, { to: end, label, what, why });
-  drawRows();
+  drawRows(start);
 }
 
 function addItem(item) {
@@ -126,6 +126,7 @@ const readable = (keys) => keys.replace(/control/i, 'Ctrl').replaceAll('+', ' + 
 function fillSettings(s) {
   for (const name of ['project', 'model', 'baseUrl', 'voiceUrl', 'voiceModel', 'explainKey', 'askKey']) form.elements[name].value = s[name];
   form.elements.speak.checked = s.speak;
+  form.elements.glass.checked = s.glass;
   form.elements.key.value = '';
   form.elements.key.placeholder = s.hasKey ? 'Saved. Type to replace it.' : 'sk-or-...';
   $('explain-key').textContent = readable(s.explainKey);
@@ -218,16 +219,24 @@ const events = {
   },
   settings: ({ settings }) => openSettings(settings),
 };
-margin.onEvent((e) => events[e.type](e));
+margin.onEvent((e) => events[e.type]?.(e));
 
 function hide() {
   hidden = true;
   speechSynthesis.cancel();
-  margin.hide();
+  document.querySelector('.glass').classList.add('leaving');
+  setTimeout(margin.hide, 120);
 }
 
 $('hide').onclick = hide;
 document.onkeydown = (e) => { if (e.key === 'Escape') hide(); };
+$('talk').onclick = () => margin.listen();
+$('grip').onpointerdown = (down) => {
+  const { innerWidth: width, innerHeight: height } = window;
+  $('grip').setPointerCapture(down.pointerId);
+  $('grip').onpointermove = (e) => margin.resize({ width: width + e.screenX - down.screenX, height: height + e.screenY - down.screenY });
+  $('grip').onlostpointercapture = () => { $('grip').onpointermove = null; };
+};
 $('tour').onclick = () => margin.tour();
 $('use-clipboard').onclick = () => margin.explainClipboard();
 $('copy').onclick = async () => {
@@ -241,7 +250,7 @@ $('pick').onclick = async () => {
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
-  const changes = { ...Object.fromEntries(new FormData(form)), speak: form.elements.speak.checked };
+  const changes = { ...Object.fromEntries(new FormData(form)), speak: form.elements.speak.checked, glass: form.elements.glass.checked };
   const { settings, error } = await margin.save(changes);
   $('settings-error').textContent = error ?? '';
   if (error) return;

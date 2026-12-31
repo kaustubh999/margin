@@ -9,6 +9,7 @@ const { chat, transcribe, objects, explainMessages, tourMessages, projectMessage
 const MAX_LINES = 300;
 const MAX_CHARS = 30_000;
 const { toCard, toPill } = windows;
+const openCard = () => windows.focusCard(settings.get().glass);
 
 let tray;
 let project = null;
@@ -122,7 +123,7 @@ function selected({ text, title }) {
 // Settings open by themselves when there is nothing to ask with.
 function missingSetup() {
   if (settings.ready()) return false;
-  windows.focusCard();
+  openCard();
   toCard('settings', { settings: settings.visible() });
   return true;
 }
@@ -145,26 +146,30 @@ function once(action) {
 
 async function explainSelection() {
   if (missingSetup()) return;
-  const { text, title } = await capture.selection();
+  const [{ text, title }] = await Promise.all([capture.selection(), windows.look(settings.get().glass, true)]);
   windows.showCard();
   const code = tidy(text);
   if (code) await explain(code, title); else toCard('empty');
 }
 
 let voice = null; // { selection } from the hotkey press until the question is answered
-function askByVoice() {
+async function askByVoice(fromCard = false) {
   if (voice) return toPill('finish');
   if (missingSetup()) return;
-  voice = { selection: capture.selection() }; // taken now, before the cursor moves on
+  // The selection is taken now, before the cursor moves on. Asking from the card is about what the card shows.
+  const mine = voice = { selection: fromCard ? { text: '', title: '' } : capture.selection() };
   globalShortcut.register('Escape', cancelVoice);
-  windows.showPill();
   toPill('listen');
+  await windows.look(settings.get().glass);
+  if (voice === mine) windows.showPill();
 }
 
 function endVoice(message) {
   globalShortcut.unregister('Escape');
   voice = null;
-  if (message) toPill('message', { text: message }); else windows.hidePill();
+  if (!message) return windows.hidePill();
+  windows.showPill();
+  toPill('message', { text: message });
 }
 
 function cancelVoice() {
@@ -187,14 +192,14 @@ async function heard(wav) {
     await reply;
   } catch (err) {
     endVoice();
-    windows.focusCard();
+    openCard();
     toCard('error', { message: `Voice: ${err.message}` });
   }
 }
 
 function bindHotkeys({ explainKey, askKey }) {
   globalShortcut.unregisterAll();
-  return [[explainKey, once(explainSelection)], [askKey, once(askByVoice)]]
+  return [[explainKey, once(explainSelection)], [askKey, once(() => askByVoice())]]
     .filter(([keys, action]) => { try { return !globalShortcut.register(keys, action); } catch { return true; } })
     .map(([keys]) => keys);
 }
@@ -230,6 +235,8 @@ ipcMain.on('ask', (_e, { question, aboutProject: fresh }) => {
 });
 ipcMain.on('heard', (_e, wav) => heard(wav));
 ipcMain.on('not-heard', (_e, reason) => { if (voice) endVoice(reason); });
+ipcMain.on('listen', () => askByVoice(true));
+ipcMain.on('resize', (_e, size) => windows.resizeCard(size));
 ipcMain.on('hide', windows.hideCard);
 ipcMain.on('pill-done', windows.hidePill);
 ipcMain.on('open', (_e, { file, line }) => {
@@ -246,7 +253,7 @@ async function start() {
   settings.load();
   capture.start();
   await windows.create();
-  app.on('second-instance', windows.focusCard);
+  app.on('second-instance', openCard);
   let quitting = false;
   app.on('before-quit', () => { quitting = true; });
   windows.card().on('close', (e) => { if (!quitting) { e.preventDefault(); windows.hideCard(); } });
@@ -254,13 +261,13 @@ async function start() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui/tray.png')));
   tray.setToolTip('Margin');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Margin', click: windows.focusCard },
+    { label: 'Open Margin', click: openCard },
     { label: 'Quit', click: () => app.quit() },
   ]));
-  tray.on('click', windows.focusCard);
+  tray.on('click', openCard);
 
   const taken = bindHotkeys(settings.get());
-  windows.focusCard();
+  openCard();
   if (taken.length) toCard('error', { message: `${taken.join(' and ')} is used by another app. Choose a different hotkey in Settings.` });
 }
 

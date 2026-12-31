@@ -7,15 +7,15 @@ const LONGEST = 60_000;
 
 const pill = document.getElementById('pill');
 const label = document.getElementById('text');
-const bars = [...document.querySelectorAll('#bars i')];
+const orb = document.querySelector('.orb');
 let recording = null; // { stop(keep) } while the microphone is on
 let hideTimer;
 
 function show(state, text) {
   clearTimeout(hideTimer);
-  pill.className = state;
   label.textContent = text;
-  bars.forEach((bar) => { bar.style.transform = ''; });
+  orb.classList.toggle('busy', state === 'working');
+  orb.style.setProperty('--level', 0);
 }
 
 async function listen() {
@@ -48,7 +48,7 @@ async function listen() {
     const level = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
     const now = performance.now();
     if (level > LOUD) lastLoud = now;
-    bars.forEach((bar, i) => { bar.style.transform = `scaleY(${Math.min(1, 0.16 + level * [4, 7, 9, 6, 3][i])})`; });
+    orb.style.setProperty('--level', Math.min(1, level * 7).toFixed(2));
     if (lastLoud ? now - lastLoud > PAUSE : now - began > PATIENCE) finish(true);
     if (now - began > LONGEST) finish(true);
   }, 50);

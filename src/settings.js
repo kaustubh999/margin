@@ -12,6 +12,7 @@ const DEFAULTS = {
   explainKey: 'Control+Shift+Q',
   askKey: 'Control+Shift+Space',
   speak: false,
+  glass: true,
   key: '',
 };
 

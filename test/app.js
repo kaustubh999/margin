@@ -145,6 +145,19 @@ async function main() {
   await shot('notes');
   step(`hotkey explains the selection${windows ? ' copied from Notepad' : ''}`);
 
+  const size = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getTitle() === 'Margin').getSize());
+  const [width, height] = await size();
+  const grip = await card.locator('#grip').boundingBox();
+  await card.mouse.move(grip.x + 10, grip.y + 10);
+  await card.mouse.down();
+  await card.mouse.move(grip.x - 50, grip.y - 30, { steps: 4 });
+  await card.mouse.up();
+  await pause(300);
+  const [narrower, shorter] = await size();
+  assert.ok(narrower < width && shorter < height, `${width}x${height} became ${narrower}x${shorter}`);
+  assert.match(await card.evaluate(() => document.querySelector('.glass').style.getPropertyValue('--picture')), /^url\("?data:image\/jpeg/);
+  step('the glass shows the screen behind it, and the corner grip resizes the card');
+
   // Settings and back must not lose the notes
   await card.click('#show-settings');
   await card.click('#show-settings');

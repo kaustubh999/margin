@@ -1,7 +1,7 @@
 {
   "name": "margin",
   "productName": "Margin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Select code in any app, press a hotkey, and read what every line does in your project.",
   "license": "MIT",
   "author": "Kaustubh Sethi (https://github.com/kaustubh999)",
